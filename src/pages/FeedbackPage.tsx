@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useBlocker } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useMutation } from "convex/react";
 import {
@@ -19,6 +19,7 @@ import Footer from "../components/landing/Footer";
 import LangSwitch from "../components/LangSwitch";
 import { usePublicConfig } from "../lib/usePublicConfig";
 import { currentLanguage, translate } from "../lib/i18n";
+import { confirmLeave, shouldBlockNavigation, useUnsavedChanges } from "../lib/useUnsavedChanges";
 import { friendlyConvexError } from "../lib/convexError";
 import { api } from "../../convex/_generated/api";
 
@@ -73,6 +74,17 @@ export default function FeedbackPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const dirty = !sent && (message.length > 0 || email.length > 0);
+  useUnsavedChanges("feedback", dirty);
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    shouldBlockNavigation(dirty, currentLocation.pathname, nextLocation.pathname),
+  );
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    if (confirmLeave()) blocker.proceed();
+    else blocker.reset();
+  }, [blocker]);
 
   const length = message.trim().length;
   const tooShort = length < MESSAGE_MIN;
@@ -171,7 +183,13 @@ export default function FeedbackPage() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl border border-border bg-card p-6 sm:p-8">
+              <form
+                className="rounded-2xl border border-border bg-card p-6 sm:p-8"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void send();
+                }}
+              >
                 {error && (
                   <div
                     role="alert"
@@ -274,7 +292,7 @@ export default function FeedbackPage() {
                 </div>
 
                 <div className="mt-6 flex items-center gap-3">
-                  <Button disabled={!canSend} onClick={() => void send()}>
+                  <Button type="submit" disabled={!canSend}>
                     {busy ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -311,7 +329,7 @@ export default function FeedbackPage() {
                   </Link>
                   .
                 </p>
-              </div>
+              </form>
             )}
           </motion.section>
 
