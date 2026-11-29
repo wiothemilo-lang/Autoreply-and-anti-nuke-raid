@@ -1,5 +1,11 @@
 # Nhật ký tiến trình agent
 
+## Audit UX — 29/11/2026
+
+- Đã sửa form góp ý: xác thực email bằng HTML và gửi bằng Enter; dùng cảnh báo sẵn có để không mất bản nháp khi rời trang hoặc tải lại.
+- Kiểm chứng: 90/90 suites CJS, 35/35 suites TS (78 kiểm tra form), typecheck, lint, build và format đều xanh. Format bỏ qua riêng `.hoplite/` do nền tảng sinh; browser contracts dùng Chromium đã cài qua `CHROME_BIN`.
+- Trình duyệt: email sai bị chặn, email tùy chọn + Enter hoạt động, huỷ rời trang giữ bản nháp, xác nhận cho đi tiếp, form trống không cảnh báo, mobile không tràn ngang. Chặn submit tại trình duyệt nên không gửi góp ý thật; chưa kiểm chứng thao tác cần phiên Discord.
+
 ## Đang dở
 
 - 🚧 **Hồ sơ pháp lý đang dở (12/11/2026)**: DPIA + CTIA đã soạn nháp trong
