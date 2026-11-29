@@ -12,6 +12,12 @@
   typecheck, lint và Prettier xanh (bỏ qua riêng `.hoplite/` sinh bởi nền tảng).
   Chromium dùng bản có sẵn qua `CHROME_BIN`; cài đủ dependency bot từ lockfile.
 
+## Audit UX — 29/11/2026
+
+- Đã sửa form góp ý: xác thực email bằng HTML và gửi bằng Enter; dùng cảnh báo sẵn có để không mất bản nháp khi rời trang hoặc tải lại.
+- Kiểm chứng: 90/90 suites CJS, 35/35 suites TS (78 kiểm tra form), typecheck, lint, build và format đều xanh. Format bỏ qua riêng `.hoplite/` do nền tảng sinh; browser contracts dùng Chromium đã cài qua `CHROME_BIN`.
+- Trình duyệt: email sai bị chặn, email tùy chọn + Enter hoạt động, huỷ rời trang giữ bản nháp, xác nhận cho đi tiếp, form trống không cảnh báo, mobile không tràn ngang. Chặn submit tại trình duyệt nên không gửi góp ý thật; chưa kiểm chứng thao tác cần phiên Discord.
+
 ## Đang dở
 
 - 🚧 **Hồ sơ pháp lý đang dở (12/11/2026)**: DPIA + CTIA đã soạn nháp trong
@@ -116,6 +122,11 @@
 ---
 
 ---
+
+## 2026-11-29 — Khóa nhánh phục hồi cấu hình và làm mới quyền Discord
+
+- Bổ sung 21 khẳng định trong hai suite có sẵn: phục hồi sau lỗi Convex, race khi thay lượt đọc cấu hình, phiên hết hạn và OAuth khác tài khoản. Không đổi mã production hay thêm dependency.
+- Kiểm chứng tập trung: 60/60 và 73/73; 90/90 suite CommonJS, 35/35 suite TypeScript, typecheck, lint, sàn coverage và Prettier trên file tracked đạt. Chromium sandbox cần đặt `CHROME_BIN` tới trình duyệt đã cài.
 
 ## 2026-11-26 — Thử worker cho lượt quét tài khoản phụ định kỳ
 

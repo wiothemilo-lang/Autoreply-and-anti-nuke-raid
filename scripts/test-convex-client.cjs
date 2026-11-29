@@ -600,6 +600,102 @@ function freshStore() {
     check("force không join lượt đang bay → 2 query", forced === 2);
   }
 
+  // Lượt đọc lỗi không được giữ promise hỏng và chặn phục hồi sau sự cố.
+  {
+    const store = freshStore();
+    store.botKey = "test-key";
+    const outage = Object.assign(new Error("Convex tạm ngừng"), { statusCode: 503 });
+    let attempts = 0;
+    store._rawClient.query = async () => {
+      attempts++;
+      throw outage;
+    };
+    const results = await Promise.allSettled([
+      store.getConfig("g-outage"),
+      store.getConfig("g-outage"),
+      store.getConfig("g-outage"),
+    ]);
+    check("sự cố: ba caller dùng chung đúng ba lần thử", attempts === 3);
+    check(
+      "sự cố: mọi caller nhận đúng lỗi gốc khi không có cache",
+      results.every((r) => r.status === "rejected" && r.reason === outage),
+    );
+    check("sự cố: không lưu cấu hình lỗi vào cache", !store.cache.has("g-outage"));
+
+    const recovered = { guildId: "g-outage", config: "MOI" };
+    store._rawClient.query = async () => {
+      attempts++;
+      return recovered;
+    };
+    const after = await store.getConfig("g-outage");
+    const cached = await store.getConfig("g-outage");
+    check("phục hồi: bỏ promise lỗi và đọc lại backend", after === recovered && attempts === 4);
+    check("phục hồi: lượt đọc tiếp dùng cache mới", cached === recovered && attempts === 4);
+  }
+
+  // Điều khiển thứ tự hoàn tất thay vì ngủ để bắt race ở cả hai nhánh cleanup.
+  for (const oldFails of [false, true]) {
+    const store = freshStore();
+    store.botKey = "test-key";
+    const deferred = () => {
+      let resolve;
+      let reject;
+      const promise = new Promise((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+    const oldStarted = deferred();
+    const newStarted = deferred();
+    const oldReply = deferred();
+    const newReply = deferred();
+    const oldConfig = { guildId: "g-replace", config: "CU" };
+    const newConfig = { guildId: "g-replace", config: "MOI" };
+    let queries = 0;
+    store._rawClient.query = () => {
+      queries++;
+      if (queries === 1) {
+        oldStarted.resolve();
+        return oldReply.promise;
+      }
+      newStarted.resolve();
+      return newReply.promise;
+    };
+
+    const oldRead = store.getConfig("g-replace");
+    const oldResult = Promise.allSettled([oldRead]);
+    await oldStarted.promise;
+    store.invalidate("g-replace");
+    const newRead = store.getConfig("g-replace");
+    await newStarted.promise;
+    const oldError = Object.assign(new Error("lượt đọc cũ bị từ chối"), { statusCode: 403 });
+    if (oldFails) oldReply.reject(oldError);
+    else oldReply.resolve(oldConfig);
+    const [settled] = await oldResult;
+    const label = oldFails ? "lượt cũ lỗi" : "lượt cũ thành công";
+    check(
+      `race ${label}: caller cũ nhận đúng kết quả riêng`,
+      oldFails
+        ? settled.status === "rejected" && settled.reason === oldError
+        : settled.status === "fulfilled" && settled.value === oldConfig,
+    );
+    check(`race ${label}: cache đã vô hiệu hóa vẫn trống`, !store.cache.has("g-replace"));
+
+    const joinedRead = store.getConfig("g-replace");
+    newReply.resolve(newConfig);
+    const [fresh, joined] = await Promise.all([newRead, joinedRead]);
+    check(`race ${label}: cleanup cũ không xóa lượt mới đang bay`, queries === 2);
+    check(
+      `race ${label}: mọi caller mới nhận cấu hình mới`,
+      fresh === newConfig && joined === newConfig,
+    );
+    check(
+      `race ${label}: cache giữ cấu hình mới`,
+      (await store.getConfig("g-replace")) === newConfig && queries === 2,
+    );
+  }
+
   console.log(`\nKết quả: ${pass} pass, ${fail} fail`);
   process.exit(fail > 0 ? 1 : 0);
 })().catch((e) => {
