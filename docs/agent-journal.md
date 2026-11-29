@@ -1,5 +1,17 @@
 # Nhật ký tiến trình agent
 
+## 29/11/2026 — Token âm không được xoá chi phí AI
+
+- Tái hiện: sau 1M token đầu vào OpenAI (0,15 USD), usage âm làm tổng tiền
+  giảm và gỡ cảnh báo hạn mức 0,10 USD. `estimateCost` và `recordUsage` chỉ
+  kiểm tra số hữu hạn, chưa loại số âm.
+- Test hồi quy được viết trước: 36 PASS / 10 FAIL; sau vá: 46 PASS / 0 FAIL.
+  Bỏ qua từng phần token âm, giữ phần hợp lệ và số lượt gọi; usage chỉ có
+  token âm trả chi phí không rõ thay vì tiền âm.
+- Kiểm chứng: coverage 90/90 suite + mọi sàn xanh; TypeScript 35/35 suite;
+  typecheck, lint và Prettier xanh (bỏ qua riêng `.hoplite/` sinh bởi nền tảng).
+  Chromium dùng bản có sẵn qua `CHROME_BIN`; cài đủ dependency bot từ lockfile.
+
 ## Audit UX — 29/11/2026
 
 - Đã sửa form góp ý: xác thực email bằng HTML và gửi bằng Enter; dùng cảnh báo sẵn có để không mất bản nháp khi rời trang hoặc tải lại.

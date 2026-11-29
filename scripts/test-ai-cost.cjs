@@ -226,6 +226,41 @@ const T0 = Date.parse("2026-10-02T10:00:00.000Z");
   delete process.env.AI_DAILY_BUDGET_USD;
 }
 
+// Token âm từ gateway không được xoá chi phí đã ghi hoặc gỡ cảnh báo hạn mức.
+{
+  const saved = process.env.AI_DAILY_BUDGET_USD;
+  process.env.AI_DAILY_BUDGET_USD = "0.10";
+  for (const field of ["promptTokens", "completionTokens"]) {
+    pricing.__resetForTest();
+    pricing.recordUsage("openai", { promptTokens: 1_000_000, completionTokens: 0 }, T0);
+    const invalidUsage = { [field]: -1_000_000 };
+    const cost = pricing.estimateCost("openai", invalidUsage);
+    check(`${field} âm → chi phí không rõ, không phải tiền âm`, !cost.known && cost.usd === null);
+    pricing.recordUsage("openai", invalidUsage, T0);
+    check(`${field} âm không trừ tiền đã chi`, pricing.todayUsd(T0) === 0.15);
+    check(`${field} âm không gỡ cảnh báo hạn mức`, pricing.overBudget(T0));
+    const [tokens] = pricing.todayTokens(T0);
+    check(
+      `${field} âm không trừ token đã đếm`,
+      tokens.promptTokens === 1_000_000 && tokens.completionTokens === 0 && tokens.calls === 2,
+    );
+  }
+  pricing.__resetForTest();
+  const partial = pricing.recordUsage(
+    "openai",
+    { promptTokens: -100, completionTokens: 1_000_000 },
+    T0,
+  );
+  check("vẫn tính phần usage hợp lệ khi phần còn lại âm", partial.known && partial.usd === 0.6);
+  const [tokens] = pricing.todayTokens(T0);
+  check(
+    "chỉ cộng token hợp lệ",
+    tokens.promptTokens === 0 && tokens.completionTokens === 1_000_000,
+  );
+  if (saved === undefined) delete process.env.AI_DAILY_BUDGET_USD;
+  else process.env.AI_DAILY_BUDGET_USD = saved;
+}
+
 // ── 7. Không bao giờ ném: dữ liệu rác không được làm hỏng đếm tiền ──
 {
   pricing.__resetForTest();

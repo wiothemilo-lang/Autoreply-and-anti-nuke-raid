@@ -145,8 +145,9 @@ function estimateCost(label, usage) {
   const { promptTokens, completionTokens } = usage ?? {};
   const p = PRICING[label];
   if (!p) return { usd: null, known: false, reason: "provider chưa có trong bảng giá" };
-  const pin = Number(promptTokens);
-  const pout = Number(completionTokens);
+  // Token âm là usage lỗi, không phải khoản hoàn tiền.
+  const pin = Number(promptTokens) >= 0 ? Number(promptTokens) : NaN;
+  const pout = Number(completionTokens) >= 0 ? Number(completionTokens) : NaN;
   if (!Number.isFinite(pin) && !Number.isFinite(pout)) {
     return { usd: null, known: false, reason: "gateway không trả usage" };
   }
@@ -185,8 +186,9 @@ function recordUsage(label, usage, now = Date.now()) {
       calls: 0,
     };
     entry.calls += 1;
-    if (Number.isFinite(Number(promptTokens))) entry.promptTokens += Number(promptTokens);
-    if (Number.isFinite(Number(completionTokens)))
+    if (Number.isFinite(Number(promptTokens)) && Number(promptTokens) >= 0)
+      entry.promptTokens += Number(promptTokens);
+    if (Number.isFinite(Number(completionTokens)) && Number(completionTokens) >= 0)
       entry.completionTokens += Number(completionTokens);
     // Tiền KHÔNG rõ vẫn được đếm token, nhưng KHÔNG cộng 0 vào tổng tiền —
     // tổng tiền phải là "ít nhất bằng" đã biết, không phải "chắc chắn bằng".
