@@ -12,8 +12,9 @@
 //   3. TÍN HIỆU — mọi thay đổi đều patch `settingsChangedAt` để bot xoá
 //      cache ngay vòng tick kế tiếp, không phải chờ 30 phút.
 import { add, remove, update } from "../convex/autoreplies";
-import { GUILD_PERMISSIONS_TTL_MS, getUserByToken } from "../convex/auth";
-import { guildsInternal } from "../convex/sessionHardening";
+import { GUILD_PERMISSIONS_TTL_MS, SESSION_TTL_MS, getUserByToken } from "../convex/auth";
+import { refreshGuildsServer } from "../convex/sessionAuth";
+import { getUserByTokenInternal, guildsInternal } from "../convex/sessionHardening";
 
 type Row = Record<string, any>;
 
@@ -169,6 +170,42 @@ const BASE = {
 
 const CH = "123456789012345678"; // 18 chữ số — hợp lệ
 
+const refreshH = (refreshGuildsServer as any)._handler;
+const getUserByTokenInternalH = (getUserByTokenInternal as any)._handler;
+const guildsInternalH = (guildsInternal as any)._handler;
+const REFRESH_ARGS = {
+  token: "tok",
+  code: "validcode",
+  codeVerifier: "v".repeat(43),
+  redirectUri: "https://dashboard.example/discord/callback",
+};
+
+function makeRefreshCtx(ctx: any) {
+  let guildsWrites = 0;
+  return {
+    ctx: {
+      runQuery: async (query: unknown, args?: any) => {
+        if (args?.token === REFRESH_ARGS.token) {
+          return getUserByTokenInternalH(ctx, args);
+        }
+        if (args === undefined) {
+          return { botApplicationId: "123456789012345678" };
+        }
+        throw new Error("Unexpected query in refreshGuildsServer test");
+      },
+      runMutation: async (mutation: unknown, args: any) => {
+        guildsWrites++;
+        return guildsInternalH(ctx, args);
+      },
+    },
+    guildsWrites: () => guildsWrites,
+  };
+}
+
+function discordResponse(body: unknown): Response {
+  return new Response(JSON.stringify(body), { status: 200 });
+}
+
 (async () => {
   {
     const { ctx, sessions, users, guilds, autoReplies } = makeCtx();
@@ -199,6 +236,111 @@ const CH = "123456789012345678"; // 18 chữ số — hợp lệ
       /quyền quản lý/,
     );
     check("chỉ lượt có quyền tạo được rule", autoReplies.length === 1);
+  }
+
+  console.log("\n── sessionAuth: làm mới quyền guild phía server ──");
+  {
+    const envKeys = [
+      "OAUTH_REDIRECT_URI",
+      "DASHBOARD_URL",
+      "DISCORD_CLIENT_ID",
+      "DISCORD_CLIENT_SECRET",
+    ] as const;
+    const originalEnv = new Map(envKeys.map((key) => [key, process.env[key]]));
+    const originalFetch = globalThis.fetch;
+    let fetchCalls = 0;
+    try {
+      process.env.OAUTH_REDIRECT_URI = REFRESH_ARGS.redirectUri;
+      process.env.DASHBOARD_URL = "";
+      process.env.DISCORD_CLIENT_ID = "123456789012345678";
+      delete process.env.DISCORD_CLIENT_SECRET;
+
+      {
+        const { ctx, sessions } = makeCtx();
+        sessions[0].createdAt = Date.now() - SESSION_TTL_MS - 1;
+        const actionCtx = makeRefreshCtx(ctx);
+        fetchCalls = 0;
+        globalThis.fetch = (async () => {
+          fetchCalls++;
+          throw new Error("expired session must not reach Discord");
+        }) as typeof fetch;
+        const result = await refreshH(actionCtx.ctx, REFRESH_ARGS);
+        check(
+          "phiên hết hạn bị từ chối trước khi gọi Discord",
+          result.reason === "not_logged_in" && fetchCalls === 0,
+          result,
+        );
+        check("phiên hết hạn không ghi quyền guild", actionCtx.guildsWrites() === 0);
+      }
+
+      {
+        const { ctx, users, guilds } = makeCtx();
+        users[0].manageableGuildIds = ["previous-guild"];
+        guilds[0].managers = [];
+        const actionCtx = makeRefreshCtx(ctx);
+        fetchCalls = 0;
+        globalThis.fetch = (async (input: RequestInfo | URL) => {
+          fetchCalls++;
+          const url = String(input);
+          if (url.endsWith("/oauth2/token"))
+            return discordResponse({ access_token: "discord-token" });
+          if (url.endsWith("/users/@me")) return discordResponse({ id: "333333333333333333" });
+          if (url.endsWith("/users/@me/guilds")) return discordResponse([]);
+          throw new Error(`Unexpected Discord URL: ${url}`);
+        }) as typeof fetch;
+        const result = await refreshH(actionCtx.ctx, REFRESH_ARGS);
+        check(
+          "OAuth của tài khoản khác bị từ chối sau khi xác minh Discord và không ghi quyền guild",
+          result.reason === "identity_mismatch" &&
+            fetchCalls === 3 &&
+            actionCtx.guildsWrites() === 0,
+          result,
+        );
+        check(
+          "identity mismatch giữ nguyên quyền đã lưu",
+          JSON.stringify(users[0].manageableGuildIds) === JSON.stringify(["previous-guild"]) &&
+            !guilds[0].managers.includes(users[0].discordId),
+        );
+      }
+
+      {
+        const { ctx, users, guilds } = makeCtx();
+        users[0].manageableGuildIds = ["previous-guild"];
+        guilds[0].managers = [];
+        const actionCtx = makeRefreshCtx(ctx);
+        globalThis.fetch = (async (input: RequestInfo | URL) => {
+          const url = String(input);
+          if (url.endsWith("/oauth2/token"))
+            return discordResponse({ access_token: "discord-token" });
+          if (url.endsWith("/users/@me")) return discordResponse({ id: users[0].discordId });
+          if (url.endsWith("/users/@me/guilds")) {
+            return discordResponse([
+              { id: "server-1", name: "Managed", permissions: "32" },
+              { id: "unmanaged-server", name: "Not managed", permissions: "0" },
+            ]);
+          }
+          throw new Error(`Unexpected Discord URL: ${url}`);
+        }) as typeof fetch;
+        const result = await refreshH(actionCtx.ctx, REFRESH_ARGS);
+        check(
+          "cùng identity làm mới thành công theo quyền Discord lấy phía server",
+          result.ok === true && result.manageableCount === 1 && actionCtx.guildsWrites() === 1,
+          result,
+        );
+        check(
+          "chỉ guild có Manage Guild được cấp và ghi vào managers",
+          JSON.stringify(users[0].manageableGuildIds) === JSON.stringify(["server-1"]) &&
+            guilds[0].managers.includes(users[0].discordId),
+        );
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+      for (const key of envKeys) {
+        const value = originalEnv.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   }
 
   // ═══ 1. add: đường chính ═══
