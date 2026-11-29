@@ -105,6 +105,11 @@
 
 ---
 
+## 2026-11-29 — Khóa nhánh phục hồi cấu hình và làm mới quyền Discord
+
+- Bổ sung 21 khẳng định trong hai suite có sẵn: phục hồi sau lỗi Convex, race khi thay lượt đọc cấu hình, phiên hết hạn và OAuth khác tài khoản. Không đổi mã production hay thêm dependency.
+- Kiểm chứng tập trung: 60/60 và 73/73; 35/35 suite TypeScript, typecheck, lint và Prettier trên file tracked đạt. Chromium sandbox cần đặt `CHROME_BIN` tới trình duyệt đã cài.
+
 ## 2026-11-26 — Thử worker cho lượt quét tài khoản phụ định kỳ
 
 - ✅ Cờ `ALT_SCAN_WORKER=1` bật worker cho lịch quét. Giữ trần 2.000 thành viên, hạn 20 giây và đường dự phòng cùng bộ chấm điểm.
