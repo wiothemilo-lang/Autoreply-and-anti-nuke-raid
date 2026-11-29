@@ -30,12 +30,11 @@ const path = require("path");
 const fs = require("fs");
 
 const PROXY_SCRIPT = path.join(__dirname, "kiira-retry-proxy.mjs");
-const BUN_BIN =
-  process.env.BUN_BIN ||
-  ["/usr/local/bun/bin/bun", "/usr/local/bin/bun", "/usr/bin/bun"].find((candidate) =>
-    fs.existsSync(candidate),
-  ) ||
-  "bun";
+// Theo PATH của máy mới, không ưu tiên bản Bun cũ ở đường dẫn VPS cố định.
+function bunCommand(env = process.env) {
+  return env.BUN_BIN || "bun";
+}
+const BUN_BIN = bunCommand();
 // Cổng test lấy ĐỘNG từ OS thay vì cố định 8791: từng có proxy cũ còn giữ cổng
 // sau một lượt chạy bị kill, khiến suite đỏ giả (health 200 từ proxy lạ, hits=undefined).
 let PORT = Number(process.env.KIIRA_TEST_PORT) || 0;
@@ -182,7 +181,32 @@ function startProxy(upstream, extraEnv = {}) {
   });
 }
 
+// Chờ nhả cổng trước khi ca kế tiếp khởi động proxy trên cùng PORT.
+async function stopProxy(proxy) {
+  if (proxy.exitCode !== null || proxy.signalCode !== null) return;
+  const closed = new Promise((resolve) => proxy.once("close", resolve));
+  proxy.kill();
+  await closed;
+}
+
 (async () => {
+  check("Bun mặc định được tìm qua PATH", bunCommand({}) === "bun");
+  check(
+    "BUN_BIN tường minh vẫn được ưu tiên",
+    bunCommand({ BUN_BIN: "/custom/bun" }) === "/custom/bun",
+  );
+  const fakeProxy = new (require("events").EventEmitter)();
+  fakeProxy.exitCode = null;
+  fakeProxy.signalCode = null;
+  let released = false;
+  fakeProxy.kill = () => {
+    setImmediate(() => {
+      released = true;
+      fakeProxy.emit("close");
+    });
+  };
+  await stopProxy(fakeProxy);
+  check("Dọn proxy phải chờ close trước khi tái dùng cổng", released);
   if (!PORT) PORT = await pickFreePort();
   const src = fs.readFileSync(PROXY_SCRIPT, "utf8");
 
@@ -200,7 +224,7 @@ function startProxy(upstream, extraEnv = {}) {
         mock.hits["/chat/completions"] === 2,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -215,7 +239,7 @@ function startProxy(upstream, extraEnv = {}) {
       check("500 liên tục → client nhận 500 sau khi hết lượt thử", res.status === 500);
       check("đúng 3 lượt gọi upstream (1 + 2 retry)", mock.hits["/chat/completions"] === 3);
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -230,7 +254,7 @@ function startProxy(upstream, extraEnv = {}) {
       check("401 lỗi cứng → trả ngay, không retry", res.status === 401);
       check("401 chỉ gọi upstream đúng 1 lần", mock.hits["/chat/completions"] === 1);
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -258,7 +282,7 @@ function startProxy(upstream, extraEnv = {}) {
         mock.bodies["/chat/completions"] === JSON.stringify(payload),
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -292,7 +316,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -314,7 +338,7 @@ function startProxy(upstream, extraEnv = {}) {
         JSON.stringify(res.body),
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -359,7 +383,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -390,7 +414,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -427,7 +451,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -480,7 +504,7 @@ function startProxy(upstream, extraEnv = {}) {
         JSON.stringify(outcome.got),
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -516,7 +540,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -556,7 +580,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -613,7 +637,7 @@ function startProxy(upstream, extraEnv = {}) {
         JSON.stringify(outcome.got),
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -652,7 +676,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -695,7 +719,7 @@ function startProxy(upstream, extraEnv = {}) {
         JSON.stringify(res.body),
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -726,7 +750,7 @@ function startProxy(upstream, extraEnv = {}) {
         `hits=${mock.hits["/chat/completions"]}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -754,7 +778,7 @@ function startProxy(upstream, extraEnv = {}) {
       );
       check("dừng đúng gần ngân sách 800ms", dt < 2000, `${dt}ms`);
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -792,7 +816,7 @@ function startProxy(upstream, extraEnv = {}) {
         `status=${r4.status}`,
       );
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }
@@ -827,7 +851,7 @@ function startProxy(upstream, extraEnv = {}) {
       );
       check("vẫn phục vụ chứ không trả 503", res2.status === 500, `status=${res2.status}`);
     } finally {
-      proxy.kill();
+      await stopProxy(proxy);
       await stopServer(mock.server);
     }
   }

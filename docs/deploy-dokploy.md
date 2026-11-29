@@ -83,10 +83,10 @@ docker service update --publish-rm "published=3000,target=3000,mode=host" dokplo
 
 ### 3.2. Điền Build Arguments (tab **Build → Build Arguments**)
 
-| Argument            | Giá trị                                                                           | Bắt buộc?                               |
-| ------------------- | --------------------------------------------------------------------------------- | --------------------------------------- |
-| `VITE_CONVEX_URL`   | URL deployment Convex thật, ví dụ `https://accomplished-chipmunk-74.convex.cloud` | Bắt buộc — build fail nếu thiếu         |
-| `DISCORD_CLIENT_ID` | Application ID của bot (Discord Developer Portal → General Information)           | Có — để nút đăng nhập Discord hoạt động |
+| Argument            | Giá trị                                                                           | Bắt buộc?                                                            |
+| ------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `VITE_CONVEX_URL`   | URL deployment Convex thật, ví dụ `https://accomplished-chipmunk-74.convex.cloud` | Phải đặt cho backend riêng; thiếu/sai sẽ dùng URL mặc định của dự án |
+| `DISCORD_CLIENT_ID` | Application ID của bot (Discord Developer Portal → General Information)           | Có — để nút đăng nhập Discord hoạt động                              |
 
 Ở **Convex deployment** còn phải đặt `OAUTH_REDIRECT_URI` (hoặc `DASHBOARD_URL` gốc) bằng đúng `https://<domain>/discord/callback`; Discord Developer Portal chỉ kiểm tra một nơi, còn action exchange cũng kiểm tra allowlist phía server. Build frontend không tự suy ra được biến Convex này.
 

@@ -2,6 +2,10 @@
 
 Bot Discord standalone (Node.js + discord.js v14) kết nối tới **cùng một Convex backend** với dashboard web, nên mọi cấu hình chỉnh trên dashboard được bot áp dụng tự động.
 
+Trước khi host, làm [bước clone/cài công cụ và kiểm chứng ở README gốc](../README.md#bắt-đầu-từ-máy-mới).
+Dùng Node.js 24 LTS và Bun 1.4.4; `bun run start` ở đây vẫn gọi Node.
+Các bước bên dưới cần tài khoản Discord/Convex của bạn, không phải đường test offline.
+
 ## 🆓 Chạy bot MIỄN PHÍ trên Wispbyte (wispbyte.com)
 
 > Dành cho ai không có máy/VPS riêng: bot chạy 24/7 trên cloud của **Wispbyte** — host bot Discord miễn phí: **512 MB RAM, chạy 24/7 không ngủ, không cần thẻ ngân hàng, không có hệ thống coin**. Chỉ cần đăng nhập panel (`wispbyte.com/client`) **1 lần mỗi 2 tuần** để giữ server hoạt động.
@@ -17,20 +21,22 @@ Trong thư mục `bot/`, tạo file `.env` (nếu chưa có) với nội dung:
 
 ```env
 DISCORD_TOKEN=<bot token của bạn>
-DISCORD_CLIENT_ID=1536232784660795402
-CONVEX_URL=https://accomplished-chipmunk-74.convex.cloud
-CONVEX_DEPLOY_KEY=<deploy key — xem mục Deploy Keys bên dưới>
+DISCORD_CLIENT_ID=<Application ID của ứng dụng Discord của bạn>
+CONVEX_URL=https://<deployment-cua-ban>.convex.cloud
+# CONVEX_DEPLOY_KEY chỉ cần khi chủ động cấp quyền quản trị/deploy Convex
 ```
 
-> ✅ **Deployment production của Protogon đã sẵn sàng**: project `wiothemilo:protogon`, deployment `accomplished-chipmunk-74`, biến `DISCORD_CLIENT_ID` đã được set trên Convex. Bot chỉ cần token + deploy key.
+> Dùng deployment và deploy key thuộc project **của bạn**; tạo backend theo phần Convex bên dưới trước khi khởi động bot. Không dùng backend production của Protogon cho fork.
 
 > ⚠️ **Quan trọng**: `CONVEX_URL` phải là URL **truy cập được từ internet** (bản `http://127.0.0.1:3210` chỉ chạy được khi bot nằm chung máy với Convex dev). Xem mục **“Deploy Convex backend lên cloud miễn phí”** bên dưới.
 
 ### Bước 3 — Nén & upload
 
+Trên Linux/macOS cần lệnh `zip` trong PATH; Windows dùng PowerShell `Compress-Archive`.
+
 ```bash
 cd bot
-bun install
+bun install --frozen-lockfile
 bun run pack:host    # tạo protogon-bot.zip (không gồm .env, .bot-key, node_modules)
 ```
 
@@ -38,8 +44,8 @@ Rồi trên panel Wispbyte:
 
 1. Tab **Files** → **Upload** file `protogon-bot.zip`.
 2. Bấm **Unarchive** (giải nén) — các file tự vào thư mục gốc `/home/container`.
-3. Tab **Startup**: đảm bảo lệnh khởi động là **`npm start`** (tương đương `node src/index.js`); nếu panel có mục **Environment**, kiểm tra 4 biến được đọc từ `.env` (file `.env` đã nằm trong zip).
-4. Bấm **Start** ở tab **Console** — Wispbyte tự chạy `npm install` rồi khởi động bot. Xem log:
+3. Tab **Startup**: đặt **`npm start`** (tương đương `node src/index.js`). ZIP **không chứa `.env`**: tạo file này riêng trên host hoặc điền biến trong panel **Environment**; không upload secret vào nơi công khai.
+4. Kiểm tra host dùng Node.js 24 LTS. Bấm **Start** ở tab **Console** — nếu host tự chạy `npm install`, lưu ý npm không đọc `bun.lock` (không tái hiện đúng bản cài đã kiểm chứng); ưu tiên `bun install --frozen-lockfile` nếu host hỗ trợ Bun, rồi khởi động bot. Xem log:
    ```
    ✅ Protogon đã online: Protogon#1234 — 1 server
    ✅ Đã đăng ký 6 slash commands
@@ -63,28 +69,36 @@ Dashboard web (Freebuff) và bot (Wispbyte) phải trỏ về **cùng một Conv
 Mở terminal **tại thư mục gốc dự án** (nơi có `convex.json`) rồi chạy:
 
 ```bash
-npx convex login          # mở trình duyệt đăng nhập tài khoản Convex
-npx convex deploy         # đưa toàn bộ hàm + schema trong convex/ lên Convex Cloud
+bun install --frozen-lockfile
+bunx --no-install convex dev --once  # đăng nhập/chọn hoặc tạo project riêng, đẩy code dev
+# Chỉ khi đã kiểm chứng và chủ động muốn deploy production của project vừa chọn:
+bunx --no-install convex deploy
 ```
 
-- `login` mở trình duyệt để xác thực (1 lần duy nhất).
+- `dev --once` cấu hình project và dev deployment trước; cần tương tác đăng nhập/chọn project ở máy mới. Xem phần backend/OAuth trong [README gốc](../README.md).
 - `deploy` tự đọc `convex.json` (hàm ở thư mục `convex/`), kiểm tra type, bundle và đưa lên **production deployment** — chạy được ngay, 24/7 miễn phí.
+
+Trước lần start bot đầu tiên, vào **Environment Variables của đúng Convex
+deployment** và đặt `DISCORD_CLIENT_ID` bằng Application ID của bot của bạn.
+Biến ở host bot không tự truyền sang backend: bootstrap cần ID phía Convex để
+xác minh token thuộc đúng ứng dụng. Nếu dùng dashboard, cấu hình thêm OAuth theo
+README gốc; không cần đặt seed thủ công cho bootstrap.
 
 ### Bước 3 — Lấy URL deployment & Deploy Key
 
 1. Vào **[dashboard.convex.dev](https://dashboard.convex.dev)** → chọn project của bạn.
 2. **URL deployment**: trang **Settings → URL and Deploy Key** hiển thị URL dạng `https://<tên>.convex.cloud` — đây là `CONVEX_URL` dùng cho client (chú ý: dùng **`.convex.cloud`**, không phải `.convex.site` — `.convex.site` chỉ dành cho HTTP routes tùy chỉnh, client gọi API ở `.convex.cloud`).
-3. **Deploy Key**: vào **Settings → Deploy Keys** (hoặc _Keys_) → **Generate a deploy key** → đặt tên (VD `bot`) → copy chuỗi key — đây là `CONVEX_DEPLOY_KEY` (cho bot quyền ghi dữ liệu).
+3. **Deploy Key (tùy chọn)**: chỉ tạo trong **Settings → Deploy Keys** nếu cần deploy/quyền quản trị Convex, ví dụ cho CI. Bot thông thường gọi hàm bot-side qua `BOT_KEY` tự bootstrap, không cần đưa deploy key lên host.
 
 ### Bước 4 — Điền vào Wispbyte
 
-Vào panel bot trên Wispbyte → tab **Files** (biến đã nằm trong `.env` của zip) hoặc **Startup → Environment** (nếu panel có) — đảm bảo 4 biến:
+Vào panel bot trên Wispbyte → tab **Files** để tạo `.env` riêng (ZIP không chứa file này), hoặc **Startup → Environment** nếu panel có:
 
 ```env
 DISCORD_TOKEN=<bot token của bạn>
-DISCORD_CLIENT_ID=1536232784660795402
-CONVEX_URL=https://accomplished-chipmunk-74.convex.cloud
-CONVEX_DEPLOY_KEY=<deploy key ở bước 3>
+DISCORD_CLIENT_ID=<Application ID của ứng dụng Discord của bạn>
+CONVEX_URL=https://<deployment-cua-ban>.convex.cloud
+# Không cần CONVEX_DEPLOY_KEY cho bot dùng BOT_KEY tự bootstrap
 ```
 
 Rồi bấm **Start** — bot sẽ kết nối Convex Cloud và đồng bộ với dashboard.
@@ -99,7 +113,7 @@ Repository đã có sẵn job **`deploy`** trong **`.github/workflows/ci.yml`** 
 
 Chỉ cần làm 1 lần (tổng ~3 phút):
 
-1. **Convex dashboard** → chọn deployment `accomplished-chipmunk-74` → **Settings → Deploy Keys → Generate a deploy key** → đặt tên (VD `github-ci`) → bật quyền **`deployment:deploy`** → Generate → copy chuỗi key (dạng `prod:...|eyJ...`).
+1. **Convex dashboard** → chọn deployment production **của bạn** → **Settings → Deploy Keys → Generate a deploy key** → đặt tên (VD `github-ci`) → bật quyền **`deployment:deploy`** → Generate → copy chuỗi key (dạng `prod:...|eyJ...`).
 2. **GitHub repo** → **Settings → Secrets and variables → Actions → New repository secret** → tên `CONVEX_DEPLOY_KEY` → dán key → Add secret.
 
 Xong! Từ đó push code lên `main` là backend tự cập nhật. Muốn deploy ngay không cần đổi code: vào tab **Actions** của repo → chọn workflow _Deploy Convex backend_ → **Run workflow**.
@@ -109,7 +123,7 @@ Xong! Từ đó push code lên `main` là backend tự cập nhật. Muốn depl
 ## Lưu ý khi deploy lại code
 
 - Sửa hàm Convex trong `convex/` xong → chạy lại `npx convex deploy` từ máy bạn để cập nhật lên cloud.
-- Bot gọi các mutation `bot-writes:*` qua `CONVEX_DEPLOY_KEY` — key nằm trong file `bot/.env` (đã thêm vào `.gitignore`) hoặc trên panel Wispbyte, không commit lên git.
+- Bot gọi các hàm `bot_writes:*` bằng `BOT_KEY`, tự bootstrap và cache trong `.bot-key`. Không commit `.env`, `.bot-key` hoặc deploy key. `CONVEX_DEPLOY_KEY` là quyền quản trị riêng, không phải chìa khóa bot-side.
 - Khi chạy thử ở local, vẫn dùng `http://127.0.0.1:3210` như cũ — không ảnh hưởng.
 
 ## Tối ưu RAM & dung lượng
@@ -119,7 +133,7 @@ Xong! Từ đó push code lên `main` là backend tự cập nhật. Muốn depl
 
 ## Yêu cầu
 
-- Node.js >= 18 (hoặc Bun)
+- Node.js 24 LTS + Bun 1.4.4 (xem README gốc); không dùng Node 18 đã hết hỗ trợ
 - Một ứng dụng Discord (bot) đã tạo tại [Discord Developer Portal](https://discord.com/developers/applications)
 - Convex backend đang chạy (bản dev local `http://127.0.0.1:3210`, hoặc deployment production)
 
@@ -128,7 +142,7 @@ Xong! Từ đó push code lên `main` là backend tự cập nhật. Muốn depl
 ```bash
 cd bot
 # tạo file .env và điền giá trị (xem bảng biến môi trường bên dưới)
-bun install            # hoặc npm install
+bun install --frozen-lockfile # cài đúng bot/bun.lock
 ```
 
 ### Biến môi trường (file `.env`)
@@ -136,10 +150,10 @@ bun install            # hoặc npm install
 | Biến                           | Bắt buộc    | Mô tả                                                                                                                                                                                                                                                             |
 | ------------------------------ | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DISCORD_TOKEN`                | ✅          | Bot token — Developer Portal → _Bot_ → _Reset Token_                                                                                                                                                                                                              |
-| `DISCORD_CLIENT_ID`            | ✅          | Application ID (Client ID) — dùng để đăng ký slash commands                                                                                                                                                                                                       |
+| `DISCORD_CLIENT_ID`            | slash cmds  | Application ID (Client ID) — dùng để đăng ký slash commands                                                                                                                                                                                                       |
 | `CONVEX_URL`                   | ✅          | URL Convex. Dev local: `http://127.0.0.1:3210`. Production: `https://<tên-deployment>.convex.cloud`                                                                                                                                                               |
 | `BOT_KEY`                      | tự động     | Chìa khóa bot-side. Khi thiếu, bot **tự cấp phát lúc khởi động** (bootstrap: xác minh DISCORD_TOKEN với Discord API → nhận key random → lưu cache file `.bot-key`). Có thể đặt thủ công bằng seed bất kỳ khớp với "Chìa khóa bảo mật API" trong Dashboard → Admin |
-| `CONVEX_DEPLOY_KEY`            | production  | Deploy key (quyền ghi) — Convex dashboard → _Deployments → Keys_. Bản dev local không cần                                                                                                                                                                         |
+| `CONVEX_DEPLOY_KEY`            | tùy chọn    | Khóa quản trị/deploy Convex; không bắt buộc để start khi bot dùng BOT_KEY tự bootstrap. Chỉ cấp khi thật sự cần                                                                                                                                                   |
 | `GROQ_API_KEY`                 | khuyến nghị | AI miễn phí (console.groq.com) — dùng cho phân loại raid realtime + `/report` khi Kira thiếu                                                                                                                                                                      |
 | `KIRA_API_KEY`                 | khuyến nghị | Kira AI (kiraai.vn) free 30M tokens/ngày trên Mimo V2.5 — DÀNH RIÊNG cho research/học hỏi + AI tổng hợp `/report` và cảnh báo khẩn                                                                                                                                |
 | `KIRA_BASE_URL` / `KIRA_MODEL` | ❌          | Mặc định `https://kiraai.vn/api/v1` / `mimo-v2.5` (`KIRA_USE_PROXY=1` để đi qua proxy retry local 127.0.0.1:8787)                                                                                                                                                 |
