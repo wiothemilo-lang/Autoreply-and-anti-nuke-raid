@@ -17,50 +17,70 @@
 
 - VPS chạy Ubuntu 22.04/24.04 hoặc Debian 12
 - SSH root access
-- ≥ 1GB RAM (+ 1GB swap được tạo tự động)
+- ≥ 1GB RAM; tự đánh giá nhu cầu RAM/swap, hướng dẫn này không tạo swap
 
-## Bước 1: Setup VPS
+## Bước 1: Chuẩn bị VPS mới
+
+Chỉ làm trên VPS bạn có quyền quản lý; không chạy cài đặt hệ thống hay restart
+trên máy production đang dùng để thử hướng dẫn. Cài Git, `unzip`, Node.js 24
+LTS và Bun 1.4.4 theo [README gốc](../README.md#bắt-đầu-từ-máy-mới), rồi:
 
 ```bash
-# SSH vào VPS
 ssh root@YOUR_VPS_IP
+node --version
+bun --version
+npm install --global pm2
+mkdir -p /opt/protogon
+```
 
-# Tải và chạy script setup
-curl -fsSL https://raw.githubusercontent.com/.../bot/scripts/vps-setup.sh | bash
-# Hoặc copy file rồi chạy:
-# bash vps-setup.sh
+`scripts/vps-setup.sh` là script legacy: nó nâng cấp hệ thống, sửa swap/crontab,
+cài Node 20 và in đường dẫn có thêm `bot/`. Không dùng script đó cho quy trình
+ZIP này; đặc biệt không copy lệnh `curl ... | bash` từ hướng dẫn cũ.
+
+Trên máy local, clone/cài và chạy kiểm chứng theo README gốc, sau đó từ gốc repo:
+
+```bash
+cd bot
+bun run pack:host
 ```
 
 ## Bước 2: Upload bot
 
 ```bash
 # Từ máy local
+# Chạy từ bot/ trên máy local sau khi pack:host thành công
 scp protogon-bot.zip root@YOUR_VPS_IP:/opt/protogon/
 
 # Trên VPS
 cd /opt/protogon
 unzip protogon-bot.zip
-cd bot
-npm install --omit=dev
+bun install --frozen-lockfile
+mkdir -p data/logs
 ```
 
 ## Bước 3: Cấu hình .env
 
 ```bash
-nano /opt/protogon/bot/.env
+nano /opt/protogon/.env
 ```
 
 Thêm nội dung:
 
 ```
 DISCORD_TOKEN=your_bot_token_here
-CONVEX_URL=your_convex_deployment_url
+CONVEX_URL=https://<deployment-cua-ban>.convex.cloud
+DISCORD_CLIENT_ID=<Application ID của bạn>
 ```
+
+ZIP chứa `src/`, `package.json`, `bun.lock` ngay tại gốc, **không có thư mục
+`bot/` và không có `.env`**. Dùng backend riêng đã cấu hình theo
+[bot/README.md](README.md); bot tự bootstrap/cache `BOT_KEY`. Không đưa deploy
+key production lên host nếu không cần quyền quản trị Convex.
 
 ## Bước 4: Start với PM2
 
 ```bash
-cd /opt/protogon/bot
+cd /opt/protogon
 pm2 start ecosystem.config.js
 pm2 save
 pm2 startup  # Follow instructions to enable auto-start on boot
@@ -72,7 +92,7 @@ pm2 startup  # Follow instructions to enable auto-start on boot
 pm2 list          # Xem status
 pm2 logs          # Xem logs realtime
 pm2 monit         # Monitor CPU + RAM realtime
-memcheck          # Script kiểm tra memory
+free -h           # Kiểm tra memory
 ```
 
 ## Useful Commands
@@ -85,19 +105,17 @@ pm2 update                   # Update PM2
 pm2 save                     # Save current state
 ```
 
-## Memory Tips (cho 1GB RAM)
+## Bộ nhớ và đồng bộ
 
-- Script `vps-setup.sh` đã tạo 1GB swap → bắt buộc
-- `ecosystem.config.js` limit RAM 700MB → còn 300MB cho OS
-- `node --max-old-space-size=640` → giới hạn V8 heap
-- Cache sweep mỗi 5 phút → frees memory định kỳ
-- Sync loop mỗi 2 phút → giảm CPU spikes
+`ecosystem.config.js` hiện không đặt giới hạn RAM; không giả định có trần
+700 MB hay swap tự tạo. Theo dõi `free -h` và `pm2 monit`, chọn RAM phù hợp với
+số guild/tính năng trước khi chạy lâu dài. Bot đồng bộ cấu hình khoảng 180 giây.
 
 ## Backup
 
 ```bash
 # Manual backup config
-cp /opt/protogon/bot/.env /root/.env.backup
+cp /opt/protogon/.env /root/.env.backup
 
 # PM2 backup
 pm2 save

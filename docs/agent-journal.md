@@ -1,5 +1,10 @@
 # Nhật ký tiến trình agent
 
+## 29/11/2026 — Kiểm chứng onboarding từ clone sạch
+
+- Tái hiện thiếu install (70/90 suite, build thiếu Vite), thiếu browser và chọn Bun ngoài PATH; sửa README/setup docs và hai script test, không đụng runtime production.
+- Nhật ký bằng chứng, giới hạn môi trường và các bước dịch vụ chưa chạy: `docs/setup-audit.md`. Kết quả kiểm chứng cuối cùng trong PR của thay đổi.
+
 ## 29/11/2026 — Token âm không được xoá chi phí AI
 
 - Tái hiện: sau 1M token đầu vào OpenAI (0,15 USD), usage âm làm tổng tiền

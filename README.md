@@ -7,8 +7,8 @@
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Convex backend](https://img.shields.io/badge/backend-Convex-EE342F)](https://convex.dev)
-[![Vite 6](https://img.shields.io/badge/build-Vite%206-646CFF?logo=vite&logoColor=white)](https://vite.dev)
-[![Bun 1.3.3](https://img.shields.io/badge/runtime-Bun%201.3.3-fbf0df?logo=bun&logoColor=black)](https://bun.sh)
+[![Vite 8](https://img.shields.io/badge/build-Vite%208-646CFF?logo=vite&logoColor=white)](https://vite.dev)
+[![Bun 1.4.4](https://img.shields.io/badge/runtime-Bun%201.4.4-fbf0df?logo=bun&logoColor=black)](https://bun.sh)
 
 Bot Discord tự động trả lời tin nhắn thành viên theo **từ khóa** hoặc khi bị **tag @mention** (nội dung do bạn tùy chỉnh), hỗ trợ đầy đủ **prefix (`!`) + slash commands**, kèm hệ thống **chống nuke/raid** bật tắt từng phần theo ý mod & owner — tất cả quản lý qua một **dashboard web** tùy chỉnh.
 
@@ -46,25 +46,115 @@ Bot Discord tự động trả lời tin nhắn thành viên theo **từ khóa**
 - **Bot** (`bot/`): process Node.js standalone chạy 24/7 (máy bạn hoặc hosting). Đọc/ghi cấu hình qua Convex — dashboard và bot đồng bộ trong ~3 phút (guild sync + tick đều 180 giây).
 - **Backend** (`convex/`): schema + query/mutation. Mọi ghi dữ liệu từ dashboard được kiểm tra quyền _Manage Guild_ (xác thực qua Discord OAuth); bot dùng các mutation riêng `bot_writes:*` bảo vệ bằng `botKey` (SHA-256 của seed do chủ bot đặt).
 
-## Bắt đầu
+## Bắt đầu từ máy mới
+
+### 0. Clone, cài công cụ và chạy kiểm chứng (không cần tài khoản)
+
+Cài **Git**, **Node.js 24 LTS** (kèm npm) và **Bun 1.4.4** (khớp
+`packageManager` và CI). Node vẫn bắt buộc: các script test/build và lệnh
+`start` của bot gọi `node`, không chỉ Bun.
+
+- Cài Git theo [hướng dẫn chính thức cho hệ điều hành của bạn](https://git-scm.com/book/en/v2/Getting-Started-Installing-Git).
+- Cài Node từ [trang tải chính thức](https://nodejs.org/en/download), chọn nhánh
+  **24 LTS**, đúng hệ điều hành/kiến trúc; mở terminal mới để `node` và `npm`
+  có trong PATH. Không dùng Node 18/20 cũ của hệ điều hành cho checklist này.
+- Linux/macOS dùng shell POSIX; Windows dùng Git Bash cho các khối lệnh bên
+  dưới. Khi đóng gói bot trên Linux/macOS cần thêm `zip`; VPS giải nén cần `unzip`.
+
+Sau khi cài Git/Node/npm, cài đúng bản Bun rồi clone:
+
+```bash
+npm install --global bun@1.4.4
+node --version
+bun --version
+
+git clone https://github.com/wiothemilo-lang/Autoreply-and-anti-nuke-raid.git
+cd Autoreply-and-anti-nuke-raid
+bun install --frozen-lockfile
+(cd bot && bun install --frozen-lockfile)
+```
+
+Phải cài **cả hai** thư mục: test ở gốc cũng dùng dependency của bot, gồm
+`@napi-rs/canvas` để vẽ thẻ chào. Không cần tạo `.env`, đăng nhập Discord hay
+chạy Convex codegen để kiểm chứng một clone nguyên vẹn (`convex/_generated/`
+đã được commit).
+
+Suite trình duyệt cần **Chrome/Chromium** chạy được. Runner tự tìm Chrome qua
+`CHROME_BIN`, đường dẫn hệ thống hoặc cache Playwright. Nếu chưa có, dùng đúng
+bản tải trong CI (không thêm dependency vào project):
+
+```bash
+bunx playwright@1.63.0 install chromium
+```
+
+Trên Linux tối giản thiếu thư viện hệ thống, dùng
+`bunx playwright@1.63.0 install --with-deps chromium` (cần quyền cài gói hệ
+thống). Hoặc đặt `CHROME_BIN` tới Chrome có sẵn. Không dùng
+`SKIP_BROWSER_TESTS=1` để kết luận toàn bộ test xanh.
+
+Chạy từ **gốc repository**:
+
+```bash
+bun run build
+bun run test
+bun run test:ts
+bun run typecheck
+bun run lint
+bun run format:check
+```
+
+Build ghi vào `dist/`; không deploy và không cần secret. Nếu chưa cấu hình URL,
+`scripts/build.mjs` hiện dùng URL Convex công khai mặc định của dự án và in cảnh
+báo. Build thành công **không** đồng nghĩa đã có backend riêng hay OAuth hoạt
+động. Không đăng nhập hoặc thử ghi dữ liệu lên deployment mặc định để kiểm
+chứng fork. Muốn chạy dashboard riêng, làm tiếp phần dưới.
+
+Nhật ký các bước thiếu/hỏng và kết quả chạy lại:
+[`docs/setup-audit.md`](docs/setup-audit.md).
 
 ### 1. Tạo ứng dụng Discord
 
 1. Vào [Discord Developer Portal](https://discord.com/developers/applications) → **New Application**.
-2. Tab **Bot** → bật **Presence**, **Server Members**, **Message Content** intent → **Reset Token** để lấy `BOT_TOKEN`.
+2. Tab **Bot** → bật **Presence**, **Server Members**, **Message Content** intent → **Reset Token** để lấy `DISCORD_TOKEN`.
 3. Lưu **Application ID** (Client ID).
 
-### 2. Cấu hình dashboard (Freebuff)
+### 2. Cấu hình backend và dashboard riêng
 
-Điền vào mục **API Keys** của dự án:
+Chỉ cần phần này để đăng nhập, dùng dữ liệu thật hoặc chạy bot; không cần cho
+build/test ở bước 0. Không dùng deployment/Client ID của người khác cho fork.
 
-| Key                           | Giá trị                                                                                       |
-| ----------------------------- | --------------------------------------------------------------------------------------------- |
-| `DISCORD_CLIENT_ID`           | Application ID ở bước 1 (khuyến nghị; nếu thiếu, Convex dùng ID bot đã bootstrap đã xác minh) |
-| `CONVEX_URL` (production)     | URL deployment `.convex.cloud` — bắt buộc cho build, set qua `freebuff-deploy env set`        |
-| `OAUTH_REDIRECT_URI` (Convex) | Đúng URL callback, ví dụ `https://dashboard.example.com/discord/callback` — bắt buộc          |
+Từ gốc repo, cấu hình **project Convex của bạn** (CLI mở luồng đăng nhập/chọn
+project; lệnh này đẩy code lên dev deployment):
 
-Chạy preview → **Đăng nhập với Discord** → dán redirect URI `https://<địa chỉ preview>/discord/callback` vào ứng dụng Discord (_OAuth2 → Redirects_) **và** đặt cùng URL đó cho Convex bằng `OAUTH_REDIRECT_URI` (hoặc `DASHBOARD_URL` gốc, không có dấu `/` cuối). Hai danh sách phải khớp chính xác; với bản local thêm `http://localhost:5173/discord/callback` và biến tương ứng.
+```bash
+bunx --no-install convex dev --once
+```
+
+CLI ghi cấu hình local vào `.env.local`. Kiểm tra dashboard của **deployment
+vừa chọn**, đặt các biến backend cần cho OAuth: `DISCORD_CLIENT_ID`,
+`DISCORD_CLIENT_SECRET` và
+`OAUTH_REDIRECT_URI=http://localhost:5173/discord/callback`.
+Không đưa client secret hoặc seed vào biến `VITE_*`/frontend.
+
+Trong `.env.local` ở gốc, giữ cấu hình CLI đã tạo và đặt
+`VITE_CONVEX_URL=https://<dev-deployment-cua-ban>.convex.cloud`.
+Chạy `bun run dev`, mở `http://localhost:5173`. Thêm chính xác
+`http://localhost:5173/discord/callback` tại Discord Developer Portal →
+**OAuth2 → Redirects**; URI này và `OAUTH_REDIRECT_URI` ở Convex phải khớp.
+Nếu Vite chọn cổng khác vì 5173 đang bận, giải phóng cổng hoặc cập nhật cả hai URI.
+
+Để build cho deployment riêng, truyền `CONVEX_URL` (hoặc `VITE_CONVEX_URL`)
+và `DISCORD_CLIENT_ID` vào môi trường **lúc build**. Với `bun run build`, Bun
+đọc `.env.local`; nếu gọi trực tiếp `node scripts/build.mjs`, phải export các
+biến trước. Thứ tự URL: `CONVEX_URL` → `VITE_CONVEX_URL` →
+`PROTOGON_BUILD_CONVEX_URL` → URL mặc định. Đừng để URL production cũ che URL
+fork/dev. URL build phải là HTTPS `*.convex.cloud`, không phải localhost.
+Đổi biến build cần build lại; nó không cấu hình biến phía Convex.
+
+**Freebuff (tùy chọn):** cấu hình môi trường build trong mục **API Keys** của
+hosting thay cho shell local; không cần Freebuff để clone, build hoặc test.
+Khi deploy, đặt callback HTTPS của domain thật ở **cả Discord và Convex**.
+Hướng dẫn [Dokploy](docs/deploy-dokploy.md) là một lựa chọn hosting khác.
 
 ### 3. Chạy bot
 
@@ -72,7 +162,8 @@ Xem hướng dẫn chi tiết tại [`bot/README.md`](bot/README.md). Tóm tắt
 
 ```bash
 cd bot
-bun install
+bun install --frozen-lockfile
+# Tạo bot/.env với DISCORD_TOKEN và backend riêng theo bot/README.md trước.
 bun run start
 ```
 
@@ -120,9 +211,16 @@ Bot tự đăng ký slash commands và đồng bộ server/kênh/role lên Conve
 bun run test            # chạy tất cả suite CJS (~1 phút, song song; --serial để chạy tuần tự; thoát khác 0 nếu fail)
 bun run test:ts         # chạy suite TypeScript
 bun run test:coverage   # chạy test + đo coverage (báo cáo HTML tại coverage/)
-bun run smoke:vps       # smoke test VPS (env + module + Convex + Discord login)
-bash scripts/update-vps-findings.sh   # sinh bản ghi findings VPS (chỉ chạy trên VPS, output docs/vps-audit-YYYY-MM-DD.md — không commit, dùng để trace resource / bot heap / proxy / dấu hiệu DDoS theo thời gian)
+bun run coverage:floor  # kiểm tra sàn theo file sau test:coverage
+bun run test:mutation   # cổng mutation bổ sung như CI
 ```
+
+`bun run smoke:vps` chỉ dành cho máy đã cấu hình bot: cần `DISCORD_TOKEN`,
+`CONVEX_URL`, backend riêng và có thể đăng nhập Discord thật. Không phải bước
+bắt buộc để kiểm chứng clone chưa có tài khoản. Tương tự,
+`bash scripts/update-vps-findings.sh` chỉ dành cho chẩn đoán VPS đã triển khai,
+không phải cài đặt local. Các lệnh coverage/mutation ở trên là cổng bổ sung;
+checklist clone tối thiểu ở bước 0 gồm build, CJS/TS test, typecheck, lint, format.
 
 Coverage được đo bằng [`c8`](https://github.com/bcoe/c8) (V8 native, không phải đo giả): mỗi dòng/hàm/nhánh của `bot/src` bị đánh dấu **đã chạy qua hay chưa** trong lúc test. Con số hiện tại:
 
@@ -171,7 +269,7 @@ opencode                          # mở TUI Ở GỐC REPO (KHÔNG cd vào bot/
 ```
 
 > ⚠️ **Mở agent ở GỐC repo, KHÔNG `cd bot && opencode`.** `bot/` không phải git repo
-> riêng và không có `AGENTS.md`/`.opencode/` của riêng nó: mở trong đó agent mất hợp
+> riêng; `bot/AGENTS.md` chỉ trỏ về hợp đồng gốc và không có `.opencode/` riêng: mở trong đó agent mất hợp
 > đồng 5 pha lẫn các lệnh `/verify` `/fix` `/ship`, còn `git`/`bun run test` chỉ nhìn
 > thấy phạm vi `bot/` (dễ commit thiếu file phía `convex/`). Muốn nhờ agent sửa bot thì
 > mở ở gốc rồi yêu cầu đích danh — ví dụ _“sửa `bot/src/handlers/…`”_. Nếu bạn vẫn mở
@@ -188,11 +286,11 @@ Bộ cấu hình an toàn đi kèm repo:
 
 ## Phát triển
 
-```bash
-bun install
-bun convex dev --once   # codegen + chạy Convex local (http://127.0.0.1:3210)
-bun run dev             # Vite dev server
-bun run typecheck       # typecheck web + convex
-```
+Lần đầu clone, làm checklist ở [bước 0](#bắt-đầu-từ-máy-mới).
+Khi cần dữ liệu/OAuth riêng, cấu hình backend theo bước 2 trước khi chạy
+`bun run dev`. `bunx --no-install convex dev --once` cấu hình/push dev deployment
+được chọn, không bảo đảm tự chạy backend ở `http://127.0.0.1:3210`; không cần
+lệnh này chỉ để build/test code đã clone. Nếu sửa `convex/`, chạy codegen với
+dev deployment **của bạn** trước `bun run typecheck`.
 
 > Lưu ý: bot process không chạy trong môi trường preview (hosting tĩnh). Chạy `bot/` trên máy/VPS của bạn.

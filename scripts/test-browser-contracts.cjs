@@ -156,9 +156,14 @@ const CSP = [
 ].join("; ");
 
 // ─── Tìm trình duyệt ────────────────────────────────────────────────────────
-function findChromium() {
+function findChromium({
+  env = process.env,
+  home = os.homedir(),
+  existsSync = fs.existsSync,
+  readdirSync = fs.readdirSync,
+} = {}) {
   const candidates = [];
-  if (process.env.CHROME_BIN) candidates.push(process.env.CHROME_BIN);
+  if (env.CHROME_BIN) candidates.push(env.CHROME_BIN);
   candidates.push(
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
@@ -167,13 +172,14 @@ function findChromium() {
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   );
   const cacheDirs = [
-    path.join(os.homedir(), ".cache/ms-playwright"),
-    path.join(os.homedir(), "Library/Caches/ms-playwright"),
-  ];
+    env.PLAYWRIGHT_BROWSERS_PATH,
+    path.join(home, ".cache/ms-playwright"),
+    path.join(home, "Library/Caches/ms-playwright"),
+  ].filter(Boolean);
   for (const dir of cacheDirs) {
     let entries;
     try {
-      entries = fs.readdirSync(dir);
+      entries = readdirSync(dir);
     } catch {
       continue;
     }
@@ -188,13 +194,27 @@ function findChromium() {
   }
   for (const candidate of candidates) {
     try {
-      if (fs.existsSync(candidate)) return candidate;
+      if (existsSync(candidate)) return candidate;
     } catch {
       // không đọc được — thử ứng viên kế tiếp
     }
   }
   return null;
 }
+
+test("Tìm Chromium trong cache PLAYWRIGHT_BROWSERS_PATH tùy chỉnh", (t) => {
+  const cache = path.join(os.tmpdir(), "protogon-custom-playwright");
+  const executable = path.join(cache, "chromium-1243", "chrome-linux64", "chrome");
+  t.assert.strictEqual(
+    findChromium({
+      env: { PLAYWRIGHT_BROWSERS_PATH: cache },
+      home: path.join(os.tmpdir(), "protogon-empty-home"),
+      readdirSync: (dir) => (dir === cache ? ["chromium-1243"] : []),
+      existsSync: (candidate) => candidate === executable,
+    }),
+    executable,
+  );
+});
 
 // ─── Static server dựng đúng kiểu production (CSP + SPA fallback + redirect) ──
 const MIME = {
