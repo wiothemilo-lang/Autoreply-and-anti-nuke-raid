@@ -1,5 +1,10 @@
 # Nhật ký tiến trình agent
 
+## Audit UX — 29/11/2026
+
+- Kế hoạch: tái hiện luồng công khai → thêm test hồi quy → sửa form góp ý → kiểm chứng trình duyệt + bộ test → PR nhỏ.
+- Đã tái hiện: email sai vẫn bật nút gửi nhưng không có form để xác thực; về trang chủ làm mất nội dung góp ý mà không hỏi.
+
 ## Đang dở
 
 - 🚧 **Hồ sơ pháp lý đang dở (12/11/2026)**: DPIA + CTIA đã soạn nháp trong

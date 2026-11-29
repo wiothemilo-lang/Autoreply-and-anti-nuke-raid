@@ -231,6 +231,30 @@ check(
   !/defaultValue=/.test(read("src/components/dashboard/TicketPanel.tsx")),
 );
 
+console.log("Feedback — xác thực trước khi gửi và giữ bản nháp");
+const feedback = read("src/pages/FeedbackPage.tsx");
+check(
+  "Feedback dùng form để Enter và xác thực email hoạt động",
+  /<form\b[\s\S]*?onSubmit=/.test(feedback),
+);
+check(
+  "Nút gửi dùng submit thay vì bỏ qua xác thực HTML",
+  /<Button[^>]*type="submit"/.test(feedback) && !/onClick=\{\(\) => void send\(\)\}/.test(feedback),
+);
+check(
+  "Feedback cảnh báo đóng tab khi còn nội dung hoặc email chưa gửi",
+  /useUnsavedChanges\("feedback", dirty\)/.test(feedback) &&
+    /!sent && \(message\.length > 0 \|\| email\.length > 0\)/.test(feedback),
+);
+check(
+  "Feedback chặn cả điều hướng SPA và cho phép ở lại",
+  /useBlocker\(/.test(feedback) &&
+    /shouldBlockNavigation\(dirty,/.test(feedback) &&
+    /confirmLeave\(\)/.test(feedback) &&
+    /blocker\.proceed\(\)/.test(feedback) &&
+    /blocker\.reset\(\)/.test(feedback),
+);
+
 console.log("");
 if (fail) {
   console.error(`❌ ${fail} lỗi, ${pass} đạt`);
