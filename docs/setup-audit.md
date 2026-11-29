@@ -105,8 +105,16 @@ vẫn được giữ trong danh sách ở trên, không coi rerun xanh là đã 
 ## Chưa kiểm chứng (cần tài khoản/hạ tầng riêng)
 
 Discord OAuth và bot login thật, bootstrap với Discord/Convex, tạo project hoặc
-deploy Convex, GitHub deployment secrets, Wispbyte/Dokploy/PM2 trên VPS. Không
+deploy Convex, cấu hình quyền deploy GitHub, hoặc hosting và PM2 trên VPS. Không
 coi build/test local là bằng chứng các dịch vụ đó đã được cấu hình hay deploy.
 Các tuyên bố về giá/gói miễn phí của hosting trong docs không được xác minh
 với tài khoản nhà cung cấp trong audit này; kiểm tra điều khoản hiện tại trước
 khi chọn host.
+
+## False positive của CI sau khi mở PR
+
+Gitleaks nhận nhầm danh sách tên hosting sau cụm “deployment secrets” trong
+phiên bản đầu của báo cáo thành generic API key. Không có credential trong dòng
+đó. Đổi câu để tránh mẫu này và dùng `.gitleaksignore` với **đúng fingerprint
+của một dòng trong commit lịch sử**, vì CI quét toàn bộ history. Không tắt rule,
+không bỏ qua cả file và không allowlist giá trị có thể là secret thật.
