@@ -13,10 +13,6 @@
 export const EN_LABELS: Record<string, string> = {
   /* ==== ĐẶC QUYỀN DỮ LIỆU — P1–P4 (10/10/2026) ==== Nhãn hạn mức trên thẻ Gói
      + 3 nút xuất CSV (dịch lúc render qua translate). */
-  "Dòng mỗi lượt xuất CSV": "Rows per CSV export",
-  "Ngày lịch sử xuất": "Days of exportable history",
-  "Dòng bảng nhiệt": "Heat leaderboard rows",
-  "Dòng log hành động": "Action log rows",
   "Xuất log hành động (CSV)": "Export action log (CSV)",
   "Xuất sự kiện chống nuke (CSV)": "Export anti-nuke events (CSV)",
   "Xuất bảng nhiệt (CSV)": "Export heat leaderboard (CSV)",
@@ -500,42 +496,17 @@ export const EN_LABELS: Record<string, string> = {
   "Điều khoản sử dụng — Protogon": "Terms of Service — Protogon",
   "Chính sách quyền riêng tư — Protogon": "Privacy Policy — Protogon",
   "Lưu trữ & xoá dữ liệu — Protogon": "Retention & Data Deletion — Protogon",
-  "Ủng hộ nhà phát triển — Protogon": "Support the developer — Protogon",
-  "Giúp duy trì Protogon — bot Discord do nhóm RFTV vận hành. Gói Miễn phí dùng được cho mọi server; quyền góp trang trải máy chủ và thời gian bảo trì, không mở khoá tính năng.":
-    "Help keep Protogon running — a Discord bot operated by the RFTV team. The free plan still works for every server; contributions cover servers and maintenance time and unlock no features.",
   "Góp ý — Protogon": "Feedback — Protogon",
   "Gửi báo lỗi, đề xuất tính năng hoặc góp ý cho bot Protogon — không cần tài khoản Discord, góp ý đi thẳng tới người làm bot.":
     "Report a bug, suggest a feature, or send general feedback about the Protogon bot — no Discord account needed, it goes straight to the developer.",
-  "Gói Premium — Protogon": "Premium plans — Protogon",
-  "Các gói Premium của Protogon: nâng hạn mức rule tự trả lời, từ khoá cấm, bản backup giữ lại và số ngày lưu backup cho TỪNG server. Gói Miễn phí vẫn dùng được cho mọi server.":
-    "Protogon premium plans raise the limits on auto-reply rules, banned keywords, backups kept, and backup retention days, chosen per server. The free plan still works for every server.",
 
   // ── Mức ủng hộ (tiền VND) ──
   "50.000đ": "VND 50,000",
-  "100.000đ": "VND 100,000",
-  "300.000đ": "VND 300,000",
-  "Một ly cà phê cho ngày thức khuya": "One coffee for a late night",
-  "Một giờ server không phải lo lỗi cấu hình": "An hour of not worrying about a config breaking",
-  "Một đêm deploy mà không sập giữa chừng": "A deploy night that doesn't crash halfway",
 
   // ── Quyền lợi ủng hộ ──
-  "Bot dùng được cho mọi server, không giới hạn số server":
-    "The bot works for every server, with no server limit",
-  "Không bán dữ liệu, không bán lịch sử tin nhắn của bạn":
-    "No selling your data, no selling your message history",
-  "Báo lỗi và góp ý đi thẳng tới người vận hành bot":
-    "Bug reports and suggestions go straight to the bot operator",
-  "Chi phí máy chủ, tên miền và thời gian bảo trì đều từ đây":
-    "Server costs, the domain, and maintenance time all come from here",
 
   // ── Tên + mức giá các gói Premium ──
   "Miễn phí": "Free",
-  "Đồng hành": "Supporter",
-  "Tiên phong": "Pioneer",
   "0đ": "VND 0",
-  "49.000đ": "VND 49,000",
-  "99.000đ": "VND 99,000",
   "vĩnh viễn": "forever",
-  "mỗi tháng": "per month",
-  "Đủ dùng cho hầu hết server cộng đồng.": "Enough for most community servers.",
 };

@@ -508,6 +508,5 @@ module.exports = {
   cardLabels,
   ticketText,
   TICKET_TEXT,
-  LANG_NAMES,
   langName,
 };

@@ -110,6 +110,5 @@ module.exports = {
   memberPunishOf,
   cleanupMessages,
   purgeChannelMessages,
-  MEMBER_ACTIONS,
   ACTION_STRENGTH,
 };

@@ -229,7 +229,6 @@ function startLocalSnapshotLoop(client, store, intervalMs = 60 * 60_000) {
 
 module.exports = {
   SNAPSHOT_KEEP,
-  LOG_KEEP_DAYS,
   snapshotDir,
   writeLocalSnapshot,
   readLocalSnapshot,

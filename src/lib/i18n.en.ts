@@ -10,12 +10,8 @@ export const EN: Record<string, string> = {
   /* ==== ĐẶC QUYỀN DỮ LIỆU — P1–P4 (10/10/2026) ==== Xuất CSV + trần đọc.
      Số trong câu lấy TỪ convex/limits.ts (CÙNG bảng mà query xuất dữ liệu dùng
      để cắt) nên UI không hứa được nhiều hơn server cho. */
-  "Bảng nhiệt hiện top {n} thành viên": "The heat leaderboard shows the top {n} members",
-  "Log hành động hiện {n} dòng gần nhất": "The action log shows the latest {n} entries",
   "Top {n} thành viên bị cảnh báo nhiệt độ vi phạm":
     "Top {n} members with the highest violation heat",
-  "Xuất CSV tới {n} dòng mỗi lượt": "Export up to {n} rows per run",
-  "Xuất được lịch sử trong {n} ngày": "Export history covering the last {n} days",
   "Không xuất được dữ liệu của server này.": "Couldn't export this server's data.",
   "Không xuất được dữ liệu — thử lại sau ít phút.":
     "Couldn't export the data — try again in a few minutes.",
@@ -396,7 +392,6 @@ export const EN: Record<string, string> = {
   "(đã đặt trong Keys) — owner các server khác": "(set in Keys) — owners of other servers",
   ", không avatar, không huy hiệu → đã bị kick.": ", no avatar, no badge → kicked.",
   ", mỗi lần vi phạm đếm": ", each violation counts",
-  ". Bot chưa có BOT_KEY sẽ": ". A bot without BOT_KEY will",
   ". Slash command hoạt động độc lập.": ". Slash commands work independently.",
   "1. Backup đã được đẩy lên GitHub từ trước → dữ liệu vẫn còn.":
     "1. The backup was already pushed to GitHub → data still exists.",
@@ -485,7 +480,6 @@ export const EN: Record<string, string> = {
   "Bảng điều khiển": "Dashboard",
   "Bảo mật": "Security",
   "Bật Join Gate": "Enable Join Gate",
-  "Bật bảo vệ": "Enable protection",
   "Bật xác minh thành viên": "Enable member verification",
   "Bắt đầu ngay": "Get started",
   "Bắt đầu nhanh": "Quick start",
@@ -771,8 +765,6 @@ export const EN: Record<string, string> = {
   "Role đã xác minh (Verified)": "Verified role",
   "Role được miễn trừ": "Exempt roles",
   "Sao chép": "Copy",
-  "Seed bí mật (dòng bất kỳ, ví dụ: chuỗi ngẫu nhiên)":
-    "Secret seed (any line, e.g. a random string)",
   "Self-Diagnose — bot tự dò lỗi": "Self-Diagnose — the bot finds its own bugs",
   "Server của bạn": "Your server",
   "Server hiện tại": "Current server",
@@ -924,8 +916,6 @@ export const EN: Record<string, string> = {
   "hoặc ID emoji.": "or an emoji ID.",
   "https://… (đường dẫn ảnh)": "https://… (image URL)",
   "hỗ trợ bạn quản lý server?": "help you manage your server?",
-  "khi khởi động (xác minh token Discord thật) — không cần thao tác gì thêm.":
-    "on startup (it verifies the real Discord token) — nothing else to do.",
   "không bị": "won't get",
   "không cho bot đọc": "does not let the bot read",
   "không cần tự dán token": "no need to paste a token",
@@ -965,7 +955,6 @@ export const EN: Record<string, string> = {
   "tạo lại emoji/sticker": "recreate emoji/stickers",
   tắt: "off",
   "từ khóa": "keywords",
-  "tự cấp phát chìa khóa an toàn": "issues a secure key itself",
   "tự động": "automatic",
   "và cấu hình cơ bản (prefix, từ ngữ xấu, role mod/admin, kênh log).":
     "and basic config (prefix, bad words, mod/admin roles, log channels).",
@@ -1651,8 +1640,6 @@ export const EN: Record<string, string> = {
     "How to get the ID: enable Developer Mode in Discord → right-click the user → Copy ID.",
   "Đã lưu danh sách quản trị viên nhóm.": "Team admin list saved.",
   "Không lưu được.": "Could not save.",
-  "Không kiểm tra được trạng thái": "Can't check the status",
-  "Lỗi kết nối — thử lại sau ít phút.": "Connection error — try again in a few minutes.",
   /* ==== Chuẩn hoá ảnh avatar (07/10/2026) ==== Lỗi từ chối file hỏng lúc
      upload avatar (src/lib/avatarImage.ts) — file không decode được bị chặn
      ngay tại máy khách thay vì âm thầm lên production rồi vỡ avatar. */
@@ -1718,8 +1705,6 @@ export const EN: Record<string, string> = {
     "Press the button below to verify and get access to the server. It takes a few seconds.",
   "Chúng tôi kiểm tra thiết bị và kết nối để chặn tài khoản giả, VPN và tài khoản phụ.":
     "We check your device and connection to block fake accounts, VPNs and alt accounts.",
-  "Địa chỉ IP không được lưu — chỉ lưu giá trị băm một chiều không thể đảo ngược.":
-    "Your IP address is not stored — only a one-way hash that cannot be reversed.",
   "IP thô không được lưu; chỉ lưu HMAC-SHA-256 tách theo từng server.":
     "Raw IP is not stored; only a per-server HMAC-SHA-256 value is kept.",
   "Dữ liệu cá nhân nhạy cảm": "Sensitive personal data",
@@ -1824,8 +1809,6 @@ export const EN: Record<string, string> = {
   proxy: "proxy",
   datacenter: "datacenter",
   Datacenter: "Datacenter",
-  "— bot gửi link qua DM; trang web kiểm tra thiết bị/kết nối, chặn VPN và tài khoản phụ.":
-    "— the bot DMs a link; the web page checks device/connection, blocks VPNs and alt accounts.",
   "🛡️ Web — kiểm tra IP/thiết bị (Double Counter)": "🛡️ Web — checks IP/device (Double Counter)",
   "Chặn và đuổi khỏi server": "Block and kick from the server",
   "Chặn và cấm vĩnh viễn": "Block and ban permanently",
@@ -1833,11 +1816,7 @@ export const EN: Record<string, string> = {
   "Xác minh thành viên qua web: kiểm tra thiết bị và kết nối để chặn tài khoản giả, VPN và tài khoản phụ.":
     "Web-based member verification: checks device and connection signals to block fake accounts, VPNs and alts.",
   // ── Consent + self-test + xoá dữ liệu verify (11/11/2026) ──
-  "Chúng tôi không lưu địa chỉ IP — chỉ lưu giá trị băm một chiều.":
-    "We do not store your IP address — only an irreversible hash.",
   "Tôi đã đọc và đồng ý với": "I have read and agree to the",
-  "và việc kiểm tra thiết bị/kết nối để xác minh.":
-    "and to the device/connection checks used for verification.",
   "Hãy đọc và đồng ý với chính sách quyền riêng tư trước khi xác minh.":
     "Please read and accept the privacy policy before verifying.",
   "Kiểm tra sẵn sàng": "Readiness check",

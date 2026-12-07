@@ -243,10 +243,6 @@ function startHealthWatch(opts = {}) {
 }
 
 module.exports = {
-  DISK_WARN_PCT,
-  DISK_CRIT_PCT,
-  RSS_WARN_MB,
-  RSS_CRIT_MB,
   classifyHealth,
   readHostHealth,
   shouldAlert,

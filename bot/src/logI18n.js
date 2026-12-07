@@ -95,4 +95,4 @@ function logLabel(lang, action, fallback = action) {
   return DICT[normLang(lang)].labels[action] ?? fallback;
 }
 
-module.exports = { LANGS, logT, logLabel, normLang, DICT };
+module.exports = { LANGS, logT, logLabel, DICT };
