@@ -174,6 +174,29 @@ fs.writeFileSync(
       "audit đầy cửa sổ mà chưa thấy target → ambiguous, không kết luận tự rời",
       crowdedMiss.ok && !crowdedMiss.found && crowdedMiss.ambiguous,
     );
+    const staleGuild = {
+      fetchAuditLogs: async () => {
+        const oldEntry = {
+          target: { id: "old-target" },
+          executor: { id: "old-mod" },
+          createdTimestamp: Date.now() - 3_600_000,
+        };
+        const entries = [oldEntry];
+        entries.first = () => oldEntry;
+        return { entries };
+      },
+    };
+    const staleByTarget = await state.auditLookup(staleGuild, 1, "old-target");
+    const staleFirst = await state.auditLookup(staleGuild, 1, null);
+    check(
+      "auditLookup bỏ qua bản ghi audit cũ quá 15s (không đổ oan mod từ quá khứ)",
+      staleByTarget.ok &&
+        !staleByTarget.found &&
+        staleByTarget.executor === null &&
+        staleFirst.ok &&
+        !staleFirst.found &&
+        staleFirst.executor === null,
+    );
   }
 
   // ── 7. webhookCreator ──

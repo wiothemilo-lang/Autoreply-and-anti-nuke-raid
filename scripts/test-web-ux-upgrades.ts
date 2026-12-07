@@ -27,7 +27,13 @@ import {
   isHeartbeatFresh,
 } from "../src/lib/utils";
 import { ensureDictionary, lookupTranslation, translate } from "../src/lib/i18n";
-import { safeRedirectPath } from "../src/lib/discord";
+import {
+  clearSessionToken,
+  getRememberLogin,
+  getSessionToken,
+  safeRedirectPath,
+  setRememberLogin,
+} from "../src/lib/discord";
 import { friendlyConvexError } from "../src/lib/convexError";
 import { safeGithubUrl } from "../src/lib/safeUrl";
 import { AVATAR_MAX_DIM, planAvatarResize } from "../src/lib/avatarImage";
@@ -1661,6 +1667,33 @@ check("GitHub: chỉ https + host gist/github chính chủ", () => {
     safeGithubUrl("javascript:alert(1)") === null &&
     safeGithubUrl("data:text/html,<script>alert(1)</script>") === null
   );
+});
+
+// ── Storage bị chặn (SecurityError) không được làm vỡ toàn bộ trang ─────────
+check("discord storage helpers an toàn khi localStorage/sessionStorage ném SecurityError", () => {
+  const g = globalThis as Record<string, unknown>;
+  const origLocal = Object.getOwnPropertyDescriptor(g, "localStorage");
+  const origSession = Object.getOwnPropertyDescriptor(g, "sessionStorage");
+  const throwing = {
+    get() {
+      throw new Error("SecurityError: storage blocked");
+    },
+    configurable: true,
+  };
+  Object.defineProperty(g, "localStorage", throwing);
+  Object.defineProperty(g, "sessionStorage", throwing);
+  try {
+    const token = getSessionToken();
+    const remember = getRememberLogin();
+    setRememberLogin(false);
+    clearSessionToken();
+    return token === "" && remember === true;
+  } finally {
+    if (origLocal) Object.defineProperty(g, "localStorage", origLocal);
+    else delete g.localStorage;
+    if (origSession) Object.defineProperty(g, "sessionStorage", origSession);
+    else delete g.sessionStorage;
+  }
 });
 
 console.log(`\n${pass} PASS, ${fail} FAIL`);

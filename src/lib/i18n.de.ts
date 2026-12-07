@@ -1827,4 +1827,8 @@ export const DE: Record<string, string> = {
     "{p0} | Fall N — Täter: @Mitglied · Reason: <Verstoßgrund>",
   "{p0} | case N — Offender: @thànhviên · Reason: <lý do> · Responsible moderator: @người áp dụng":
     "{p0} | Fall N — Täter: @Mitglied · Reason: <Grund> · Responsible moderator: @Moderator",
+  "Bạn có thay đổi chưa lưu. Thay đổi sẽ mất nếu bạn rời đi. Vẫn đi tiếp?":
+    "Du hast ungespeicherte Änderungen. Sie gehen verloren, wenn du die Seite verlässt. Trotzdem fortfahren?",
+  "Bạn có thay đổi tùy chỉnh khôi phục chưa lưu — hãy bấm Lưu trước khi khôi phục":
+    "Du hast ungespeicherte Änderungen an den Wiederherstellungsoptionen — bitte klicke vor dem Wiederherstellen auf Speichern",
 };

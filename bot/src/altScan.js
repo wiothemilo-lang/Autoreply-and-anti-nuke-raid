@@ -153,12 +153,17 @@ function startWorker(job) {
   return new Worker(__filename, { workerData: { altScan: job }, env: {} });
 }
 
-async function runWorker(job, createWorker) {
+const WORKER_TIMEOUT_GRACE_MS = 1_500;
+
+async function runWorker(job, createWorker, graceMs = WORKER_TIMEOUT_GRACE_MS) {
   const worker = createWorker(job);
   let timer;
   try {
     return await new Promise((resolve, reject) => {
-      timer = setTimeout(() => resolve(timedOut()), Math.max(0, job.deadline - Date.now()));
+      // Cho worker một khoảng ân hạn sau `job.deadline` để thoát vòng lặp và gửi
+      // kết quả quét từng phần qua IPC trước khi bị terminate cưỡng bức.
+      const waitMs = Math.max(0, job.deadline - Date.now()) + Math.max(0, graceMs);
+      timer = setTimeout(() => resolve(timedOut()), waitMs);
       worker.once("message", (result) => {
         if (result.error) reject(new Error(result.error));
         else resolve(result);
@@ -181,6 +186,7 @@ async function scanGuildForAltsAsync(
     useWorker = false,
     linkLimit = Infinity,
     createWorker = startWorker,
+    workerGraceMs = WORKER_TIMEOUT_GRACE_MS,
     logger = console,
   } = {},
 ) {
@@ -200,7 +206,8 @@ async function scanGuildForAltsAsync(
   if (useWorker) {
     try {
       engine = "worker";
-      result = Date.now() >= deadline ? timedOut() : await runWorker(job, createWorker);
+      result =
+        Date.now() >= deadline ? timedOut() : await runWorker(job, createWorker, workerGraceMs);
     } catch (error) {
       engine = "fallback";
       logger.warn("[altScan] Lỗi worker, dùng đường dự phòng:", error.message);

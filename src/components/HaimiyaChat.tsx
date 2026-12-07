@@ -65,26 +65,49 @@ async function fileToDataUrls(file: File): Promise<string[]> {
         el.src = url;
       });
       const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 1;
-      const stops = [0.1, 0.5, 0.9].map((f) => Math.min(duration - 0.05, duration * f));
+      const maxStop = Math.max(0, duration - 0.05);
+      const stops = [
+        ...new Set(
+          [0.1, 0.5, 0.9].map((f) =>
+            Math.max(0, Math.min(maxStop, Number((duration * f).toFixed(3)))),
+          ),
+        ),
+      ];
       const frames: string[] = [];
+      const captureFrame = (): string | null => {
+        try {
+          const canvas = document.createElement("canvas");
+          const maxDim = Math.max(video.videoWidth, video.videoHeight) || 1;
+          const scale = Math.min(1, 1024 / maxDim);
+          canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+          canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+          canvas.getContext("2d")!.drawImage(video, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL("image/jpeg", 0.8);
+        } catch {
+          return null;
+        }
+      };
       for (const t of stops) {
-        const shot = await new Promise<string | null>((resolve) => {
-          const onSeeked = () => {
-            video.removeEventListener("seeked", onSeeked);
-            try {
-              const canvas = document.createElement("canvas");
-              const scale = Math.min(1, 1024 / Math.max(video.videoWidth, video.videoHeight));
-              canvas.width = Math.round(video.videoWidth * scale);
-              canvas.height = Math.round(video.videoHeight * scale);
-              canvas.getContext("2d")!.drawImage(video, 0, 0, canvas.width, canvas.height);
-              resolve(canvas.toDataURL("image/jpeg", 0.8));
-            } catch {
-              resolve(null);
-            }
-          };
-          video.addEventListener("seeked", onSeeked);
-          video.currentTime = t;
-        });
+        const shot =
+          Math.abs(video.currentTime - t) < 0.001
+            ? captureFrame()
+            : await new Promise<string | null>((resolve) => {
+                let settled = false;
+                const finish = (val: string | null) => {
+                  if (settled) return;
+                  settled = true;
+                  window.clearTimeout(seekTimer);
+                  video.removeEventListener("seeked", onSeeked);
+                  video.removeEventListener("error", onError);
+                  resolve(val);
+                };
+                const onSeeked = () => finish(captureFrame());
+                const onError = () => finish(null);
+                const seekTimer = window.setTimeout(() => finish(null), 4_000);
+                video.addEventListener("seeked", onSeeked);
+                video.addEventListener("error", onError);
+                video.currentTime = t;
+              });
         if (shot) frames.push(shot);
         if (frames.length >= MAX_IMAGES) break;
       }
@@ -128,6 +151,14 @@ export default function HaimiyaChat({
   ]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number>(0);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      window.clearTimeout(timerRef.current);
+    };
+  }, []);
   const branding = useBranding();
   const avatarSrc = branding?.haimiyaAvatarUrl ?? null;
   const askAI = useAction(api.haimiya.ask);
@@ -273,6 +304,7 @@ export default function HaimiyaChat({
           history,
           imgs.length ? imgs.map((dataUrl) => ({ dataUrl })) : undefined,
         );
+        if (!mountedRef.current) return;
         if (aiReply?.startsWith("[đăng-nhập]")) {
           setMessages((m) => [
             ...m,

@@ -303,6 +303,7 @@ export type SanitizeResult = {
 export function sanitizeImportedConfig(
   raw: unknown,
   current: {
+    heatWarnAt?: number;
     heatTimeoutAt?: number;
     heatKickAt?: number;
     heatBanAt?: number;
@@ -495,29 +496,49 @@ export function sanitizeImportedConfig(
  */
 function applyHeatThresholds(
   input: Record<string, unknown>,
-  current: { heatTimeoutAt?: number; heatKickAt?: number; heatBanAt?: number },
+  current: {
+    heatWarnAt?: number;
+    heatTimeoutAt?: number;
+    heatKickAt?: number;
+    heatBanAt?: number;
+  },
   patch: Record<string, unknown>,
   applied: string[],
   invalid: string[],
 ): void {
-  const read = (key: string): number | undefined => {
+  const HEAT_KEYS = ["heatWarnAt", "heatTimeoutAt", "heatKickAt", "heatBanAt"] as const;
+  const parsed: Record<string, number | undefined> = {};
+  for (const key of HEAT_KEYS) {
     const v = input[key];
-    return typeof v === "number" && Number.isFinite(v) ? Math.floor(v) : undefined;
-  };
+    if (v === undefined || v === null) continue;
+    if (typeof v !== "number" || !Number.isFinite(v)) {
+      invalid.push(key);
+    } else {
+      parsed[key] = Math.floor(v);
+    }
+  }
 
-  if (
-    read("heatTimeoutAt") !== undefined ||
-    read("heatKickAt") !== undefined ||
-    read("heatBanAt") !== undefined
-  ) {
+  const hasCluster =
+    parsed.heatTimeoutAt !== undefined ||
+    parsed.heatKickAt !== undefined ||
+    parsed.heatBanAt !== undefined;
+  const warnProvided = parsed.heatWarnAt !== undefined;
+  const currentWarn = clamp(current.heatWarnAt ?? HEAT_DEFAULTS.warnAt, 1, 99);
+  const candidateWarn = warnProvided ? clamp(parsed.heatWarnAt!, 1, 99) : currentWarn;
+
+  if (hasCluster) {
     const t = clamp(
-      read("heatTimeoutAt") ?? current.heatTimeoutAt ?? HEAT_DEFAULTS.timeoutAt,
+      parsed.heatTimeoutAt ?? current.heatTimeoutAt ?? HEAT_DEFAULTS.timeoutAt,
       1,
       100,
     );
-    const k = clamp(read("heatKickAt") ?? current.heatKickAt ?? HEAT_DEFAULTS.kickAt, 1, 100);
-    const b = clamp(read("heatBanAt") ?? current.heatBanAt ?? HEAT_DEFAULTS.banAt, 1, 100);
-    if (!(t < k && k < b)) {
+    const k = clamp(parsed.heatKickAt ?? current.heatKickAt ?? HEAT_DEFAULTS.kickAt, 1, 100);
+    const b = clamp(parsed.heatBanAt ?? current.heatBanAt ?? HEAT_DEFAULTS.banAt, 1, 100);
+    // Nếu file KHÔNG truyền heatWarnAt (hoặc truyền warn hỏng), timeout mới vẫn
+    // phải lớn hơn heatWarnAt hiện hành để không phá bất biến warn < timeout
+    // khiến các lần updateSettings sau bị lỗi.
+    const warnFloor = warnProvided && candidateWarn < t ? candidateWarn : currentWarn;
+    if (!(t < k && k < b) || t <= warnFloor) {
       invalid.push("heatTimeoutAt", "heatKickAt", "heatBanAt");
     } else {
       patch.heatTimeoutAt = t;
@@ -527,14 +548,13 @@ function applyHeatThresholds(
     }
   }
 
-  const warn = read("heatWarnAt");
-  if (warn === undefined) return;
+  if (!warnProvided) return;
   // Ngưỡng tạm khóa phải lấy từ giá trị VỪA quyết định ở trên, không phải từ
   // `current` — nếu không, file mang cả 4 ngưỡng sẽ tự mâu thuẫn với chính nó.
   const decided = patch.heatTimeoutAt;
   const decidedNum = typeof decided === "number" ? decided : undefined;
   const timeout = clamp(decidedNum ?? current.heatTimeoutAt ?? HEAT_DEFAULTS.timeoutAt, 1, 100);
-  const w = clamp(warn, 1, 99);
+  const w = candidateWarn;
   if (w >= timeout) invalid.push("heatWarnAt");
   else {
     patch.heatWarnAt = w;

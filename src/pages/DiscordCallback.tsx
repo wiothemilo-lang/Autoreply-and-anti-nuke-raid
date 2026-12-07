@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAction } from "convex/react";
 import { AlertTriangle } from "lucide-react";
@@ -69,26 +69,50 @@ export default function DiscordCallback() {
   // Làm mới im lặng: authorization code + PKCE được exchange server-side; client không tự báo.
   const refreshGuildsServer = useAction(api.sessionAuth.refreshGuildsServer);
   const [error, setError] = useState<string | null>(null);
+  // Chặn chạy đôi dưới React.StrictMode (dev): code OAuth dùng 1 lần và
+  // SILENT_STATE_KEY bị xoá ngay lượt đầu nên lượt thứ hai sẽ hỏng hoặc đá sớm.
+  const ranRef = useRef(false);
 
   useEffect(() => {
+    if (ranRef.current) return;
+    ranRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
     const state = params.get("state");
     const oauthError = params.get("error");
-    const savedState = sessionStorage.getItem(OAUTH_STATE_KEY);
-    const verifier = sessionStorage.getItem(OAUTH_VERIFIER_KEY);
-    const returnTo = sessionStorage.getItem("wio_oauth_return") ?? "/dashboard";
+    const readSession = (k: string) => {
+      try {
+        return sessionStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    };
+    const removeSession = (k: string) => {
+      try {
+        sessionStorage.removeItem(k);
+      } catch {
+        // bỏ qua khi storage bị chặn
+      }
+    };
+    const savedState = readSession(OAUTH_STATE_KEY);
+    const verifier = readSession(OAUTH_VERIFIER_KEY);
+    const returnTo = readSession("wio_oauth_return") ?? "/dashboard";
 
     async function run() {
       // Luồng làm mới im lặng (dashboard chuyển hướng tới đây, không đăng nhập mới).
-      const silentState = sessionStorage.getItem(SILENT_STATE_KEY);
+      const silentState = readSession(SILENT_STATE_KEY);
       const isSilent = !!silentState && silentState === state;
       if (isSilent) {
-        sessionStorage.removeItem(SILENT_STATE_KEY);
-        const silentVerifier = sessionStorage.getItem(SILENT_VERIFIER_KEY);
-        sessionStorage.removeItem(SILENT_VERIFIER_KEY);
-        const silentReturn = safeRedirectPath(sessionStorage.getItem("wio_silent_return"));
-        sessionStorage.removeItem("wio_silent_return");
+        removeSession(SILENT_STATE_KEY);
+        const silentVerifier = readSession(SILENT_VERIFIER_KEY);
+        removeSession(SILENT_VERIFIER_KEY);
+        let silentReturn = "/dashboard";
+        try {
+          silentReturn = safeRedirectPath(sessionStorage.getItem("wio_silent_return"));
+        } catch {
+          silentReturn = "/dashboard";
+        }
+        removeSession("wio_silent_return");
         async function runSilent() {
           /**
            * `silentReturn` đã qua `safeRedirectPath` nhưng vẫn có thể mang query
@@ -161,16 +185,16 @@ export default function DiscordCallback() {
           return;
         }
         setSessionToken(result.token);
-        sessionStorage.removeItem(OAUTH_VERIFIER_KEY);
-        sessionStorage.removeItem(OAUTH_STATE_KEY);
-        sessionStorage.removeItem("wio_oauth_return");
+        removeSession(OAUTH_VERIFIER_KEY);
+        removeSession(OAUTH_STATE_KEY);
+        removeSession("wio_oauth_return");
         navigate(safeRedirectPath(returnTo), { replace: true });
       } catch (e) {
         setError(friendlyAuthError(e instanceof Error ? e.message : ""));
       }
     }
     void run();
-  }, [exchangeAndLogin, navigate]);
+  }, [exchangeAndLogin, navigate, refreshGuildsServer]);
 
   return (
     <main id="main" tabIndex={-1} className="flex min-h-screen items-center justify-center px-4">

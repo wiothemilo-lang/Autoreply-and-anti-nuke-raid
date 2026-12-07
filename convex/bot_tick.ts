@@ -49,10 +49,19 @@ export async function buildTicketJobs(ctx: QueryCtx, guilds: Doc<"guilds">[], no
     const idleHours = g.ticketIdleHours ?? 24;
     const closeGraceHours = g.ticketCloseGraceHours ?? 24;
     const messageBudget = g.ticketMessageBudget ?? 0;
-    const rows = await ctx.db
-      .query("tickets")
-      .withIndex("by_guildId", (q) => q.eq("guildId", g.discordId))
-      .collect();
+    // Chỉ đọc ticket còn xử lý (`open` và `closed`) qua index `by_guildId_status`
+    // thay vì quét cả lịch sử ticket `locked` (tới 180 ngày) ở mọi lượt tick.
+    const [openRows, closedRows] = await Promise.all([
+      ctx.db
+        .query("tickets")
+        .withIndex("by_guildId_status", (q) => q.eq("guildId", g.discordId).eq("status", "open"))
+        .take(200),
+      ctx.db
+        .query("tickets")
+        .withIndex("by_guildId_status", (q) => q.eq("guildId", g.discordId).eq("status", "closed"))
+        .take(200),
+    ]);
+    const rows = [...openRows, ...closedRows];
     // 9 field chung của mọi job ticket — chỉ khác status + vài field đóng.
     const jobOf = (
       t: Doc<"tickets">,

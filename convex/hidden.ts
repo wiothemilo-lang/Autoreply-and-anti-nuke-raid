@@ -611,11 +611,14 @@ async function patchHiddenPassword(ctx: MutationCtx, hash: string | undefined) {
  * code đi thẳng nhánh mật khẩu toàn cục.
  */
 async function legacyHiddenPasswordGuilds(ctx: QueryCtx | MutationCtx) {
-  const guilds = await ctx.db
+  // Dùng cùng index `by_hiddenPasswordHash` với `legacyHiddenPasswordExists` để
+  // hai hàm luôn thấy cùng một tập guild (kể cả guild có `botInGuild: false`),
+  // tránh trường hợp `hiddenPasswordIsSet` báo true nhưng `verifyHiddenPassword`
+  // không tìm thấy hash di sản và khoá chủ bot vĩnh viễn.
+  return await ctx.db
     .query("guilds")
-    .withIndex("by_botInGuild", (q) => q.eq("botInGuild", true))
+    .withIndex("by_hiddenPasswordHash", (q) => q.gt("hiddenPasswordHash", ""))
     .collect();
-  return guilds.filter((g) => !!g.hiddenPasswordHash);
 }
 
 /**

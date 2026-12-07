@@ -782,6 +782,7 @@ export const updateLockdown = mutation({
     };
     if (enabled !== undefined) patch.lockdownEnabled = enabled;
     if (minutes !== undefined) {
+      if (!Number.isFinite(minutes)) throw new Error("Thời gian khoá kênh không hợp lệ");
       patch.lockdownMinutes = Math.max(1, Math.min(120, Math.floor(minutes)));
     }
     await ctx.db.patch(guild._id, patch);

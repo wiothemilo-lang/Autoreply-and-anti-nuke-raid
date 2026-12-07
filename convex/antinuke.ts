@@ -55,18 +55,35 @@ export const updateModule = mutation({
       .first();
     if (!canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
 
+    const clampFinite = (val: number, min: number, max: number, name: string) => {
+      if (!Number.isFinite(val)) throw new Error(`Giá trị ${name} không hợp lệ`);
+      return Math.max(min, Math.min(max, Math.floor(val)));
+    };
+    const cleanRoles = (roles: string[]) =>
+      [...new Set(roles.map((r) => r.trim()).filter((r) => /^\d{15,20}$/.test(r)))].slice(0, 100);
+
     const mod = await ctx.db
       .query("antinukeModules")
       .withIndex("by_guild_module", (q) => q.eq("guildId", args.guildId).eq("module", args.module))
       .first();
+    const threshold =
+      args.threshold !== undefined ? clampFinite(args.threshold, 1, 100, "ngưỡng") : undefined;
+    const windowSeconds =
+      args.windowSeconds !== undefined
+        ? clampFinite(args.windowSeconds, 1, 3600, "cửa sổ thời gian")
+        : undefined;
+    const timeoutSeconds =
+      args.timeoutSeconds !== undefined
+        ? clampFinite(args.timeoutSeconds, 1, 86400, "thời lượng timeout")
+        : undefined;
+    const heat = args.heat !== undefined ? clampFinite(args.heat, 1, 100, "nhiệt độ") : undefined;
+    const whitelistRoles =
+      args.whitelistRoles !== undefined ? cleanRoles(args.whitelistRoles) : undefined;
+
     const patch: Record<string, unknown> = { updatedAt: Date.now() };
     if (args.enabled !== undefined) patch.enabled = args.enabled;
-    if (args.threshold !== undefined) {
-      patch.threshold = Math.max(1, Math.min(100, Math.floor(args.threshold)));
-    }
-    if (args.windowSeconds !== undefined) {
-      patch.windowSeconds = Math.max(1, Math.min(3600, Math.floor(args.windowSeconds)));
-    }
+    if (threshold !== undefined) patch.threshold = threshold;
+    if (windowSeconds !== undefined) patch.windowSeconds = windowSeconds;
     if (args.actions !== undefined) {
       const { actions, strongest } = normalizeActions(args.actions);
       patch.actions = actions;
@@ -76,11 +93,9 @@ export const updateModule = mutation({
       patch.punish = args.punish;
       patch.actions = [args.punish];
     }
-    if (args.timeoutSeconds !== undefined) {
-      patch.timeoutSeconds = Math.max(1, Math.min(86400, Math.floor(args.timeoutSeconds)));
-    }
-    if (args.whitelistRoles !== undefined) patch.whitelistRoles = args.whitelistRoles;
-    if (args.heat !== undefined) patch.heat = Math.max(1, Math.min(100, Math.floor(args.heat)));
+    if (timeoutSeconds !== undefined) patch.timeoutSeconds = timeoutSeconds;
+    if (whitelistRoles !== undefined) patch.whitelistRoles = whitelistRoles;
+    if (heat !== undefined) patch.heat = heat;
     // Module antinuke được bot đọc qua cache getBotConfig → đánh dấu cấu hình vừa
     // đổi để vòng tick xoá cache, nếu không bật/tắt module phải chờ tới 90 phút.
     if (guild) await ctx.db.patch(guild._id, { settingsChangedAt: Date.now() });
@@ -93,13 +108,13 @@ export const updateModule = mutation({
         guildId: args.guildId,
         module: args.module,
         enabled: args.enabled ?? true,
-        threshold: args.threshold ?? 5,
-        windowSeconds: args.windowSeconds ?? 10,
+        threshold: threshold ?? 5,
+        windowSeconds: windowSeconds ?? 10,
         punish,
         actions: actions.length > 0 ? actions : [punish],
-        timeoutSeconds: args.timeoutSeconds ?? 300,
-        whitelistRoles: args.whitelistRoles ?? [],
-        heat: args.heat ?? 10,
+        timeoutSeconds: timeoutSeconds ?? 300,
+        whitelistRoles: whitelistRoles ?? [],
+        heat: heat ?? 10,
         updatedAt: Date.now(),
       });
     }

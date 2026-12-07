@@ -55,6 +55,9 @@ module.exports = function createNukeRollback({ store }) {
       activeJob.executorId ??= executorId;
       return { scheduled: false, reason: "đang xử lý rollback" };
     }
+    if (lastRun.has(guild.id) && Date.now() - lastRun.get(guild.id) < COOLDOWN_MS) {
+      return { scheduled: false, reason: "trong cooldown" };
+    }
     const already = pending.has(guild.id);
     if (already) {
       const job = pending.get(guild.id);
@@ -104,7 +107,7 @@ module.exports = function createNukeRollback({ store }) {
           snapshotTs: currentJob.snapshotTs,
           snapshotPinned: true,
           pinnedSnapshot: currentJob.pinnedSnapshot,
-          force: true,
+          internal: true,
         });
         reportResult(guild, result, [...currentJob.modules]);
       } catch (e) {
@@ -164,7 +167,7 @@ module.exports = function createNukeRollback({ store }) {
     if (!opts.force && lastRun.has(guild.id) && now - lastRun.get(guild.id) < COOLDOWN_MS) {
       return { ...out, reason: "trong cooldown" };
     }
-    if (!opts.force && opts.snapshotPinned) {
+    if (!opts.internal && !opts.force && opts.snapshotPinned) {
       return { ...out, reason: "rollback tự động cần chế độ thực thi nội bộ" };
     }
 

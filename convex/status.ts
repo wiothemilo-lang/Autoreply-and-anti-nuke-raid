@@ -428,7 +428,8 @@ export const getMetricsHistory = query({
       .withIndex("by_kind", (q) => q.eq("kind", "status"))
       .first();
     if (!isBotAdminUser(user, status)) return [];
-    const take = Math.min(Math.max(limit ?? 288, 1), 576);
+    const rawLimit = limit ?? 288;
+    const take = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 576) : 288;
     const rows = await ctx.db
       .query("botMetrics")
       .withIndex("by_kind_at", (q) => q.eq("kind", "sample"))

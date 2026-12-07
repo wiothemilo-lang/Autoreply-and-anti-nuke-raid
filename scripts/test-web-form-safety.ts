@@ -189,8 +189,19 @@ check(
   /searchParams\.set\("silent"/.test(read("src/pages/DiscordCallback.tsx")),
 );
 check(
-  "BackupPanel watchdog dùng dep nguyên thuỷ",
-  /[importWatch, importRequested, importError, importBotOnline]/.test(backupSrc),
+  "BackupPanel watchdog dùng useJobTimeout theo mốc nguyên thuỷ",
+  /useJobTimeout\(importWatch\?\.startedAt,/.test(backupSrc),
+);
+check(
+  "BackupPanel importFile chụp startedAt trước khi gọi mutation/upload",
+  /watch = \{ startedAt: Date\.now\(\) \};\s*\n\s*await (uploadDashboardFile|requestImportRestore)/.test(
+    backupSrc,
+  ),
+);
+check(
+  "BackupPanel chặn restore khi tùy chỉnh khôi phục chưa lưu và đọc serverRestoreClearChannels cho cảnh báo phá hủy",
+  /restoreOptsDirty/.test(backupSrc) &&
+    /serverRestoreClearChannels && serverRestoreChannels/.test(backupSrc),
 );
 check("BackupPanel dọn timer refresh khi đóng", /refreshTimer/.test(backupSrc));
 check(
@@ -253,6 +264,43 @@ check(
     /confirmLeave\(\)/.test(feedback) &&
     /blocker\.proceed\(\)/.test(feedback) &&
     /blocker\.reset\(\)/.test(feedback),
+);
+
+console.log("Rà soát bug đợt mới — Nav, VerifyPage, DiscordCallback, ModuleCard, WebhookPanel");
+const landingNav = read("src/components/landing/Nav.tsx");
+check(
+  "Landing Nav dọn token trong finally kể cả khi logout lỗi",
+  /try\s*\{\s*await logout\(\{ token \}\);[\s\S]*?\}\s*finally\s*\{\s*clearSessionToken\(\);/.test(
+    landingNav,
+  ),
+);
+const verifySrc = read("src/pages/VerifyPage.tsx");
+check(
+  "VerifyPage khởi tạo human = null để không đổ oan link hết hạn là bot",
+  /useState<boolean \| null>\(null\)/.test(verifySrc),
+);
+check(
+  "VerifyPage giữ nguyên phase sending/error khi nhận cập nhật reactive pending",
+  /setPhase\(\(cur\) => \(cur === "sending" \|\| cur === "error" \? cur : "ready"\)\)/.test(
+    verifySrc,
+  ),
+);
+const callbackSrc = read("src/pages/DiscordCallback.tsx");
+check(
+  "DiscordCallback chặn chạy đôi StrictMode bằng ranRef",
+  /ranRef\.current/.test(callbackSrc) &&
+    /\[exchangeAndLogin, navigate, refreshGuildsServer\]/.test(callbackSrc),
+);
+const moduleCardSrc = read("src/components/dashboard/ModuleCard.tsx");
+check(
+  "ModuleCard chặn Infinity bằng Number.isFinite và ghim max={100} cho threshold",
+  /!Number\.isFinite\(n\)/.test(moduleCardSrc) &&
+    /value=\{config\.threshold\}[\s\S]*?max=\{100\}/.test(moduleCardSrc),
+);
+const webhookSrc = read("src/components/dashboard/WebhookPanel.tsx");
+check(
+  "WebhookPanel bảo vệ input color theo #rrggbb",
+  /type="color"\s*\n\s*value=\{\/\^#\[0-9a-fA-F\]\{6\}\$\/\.test\(embed\.color\)/.test(webhookSrc),
 );
 
 console.log("");

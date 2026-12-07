@@ -49,6 +49,9 @@ function cleanRuleInput(input: {
   const response = input.response.trim().slice(0, 2000);
   const channels = cleanChannels(input.channels);
   if (!response) throw new Error("Nội dung trả lời không được để trống");
+  if (!Number.isFinite(input.cooldownSeconds)) {
+    throw new Error("Thời gian chờ không hợp lệ");
+  }
   return {
     keywords,
     response,
@@ -145,7 +148,10 @@ export const update = mutation({
     }
     if (args.channels !== undefined) patch.channels = cleanChannels(args.channels);
     if (args.cooldownSeconds !== undefined) {
-      patch.cooldownSeconds = Math.max(0, Math.min(86400, args.cooldownSeconds));
+      if (!Number.isFinite(args.cooldownSeconds)) {
+        throw new Error("Thời gian chờ không hợp lệ");
+      }
+      patch.cooldownSeconds = Math.max(0, Math.min(86400, Math.floor(args.cooldownSeconds)));
     }
     if (args.enabled !== undefined) patch.enabled = args.enabled;
     // ĐỐI XỨNG VỚI `add`: rule kiểu keyword PHẢI có ít nhất một từ khóa. Trước

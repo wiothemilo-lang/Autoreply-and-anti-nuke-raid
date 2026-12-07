@@ -119,12 +119,24 @@ function syncThreatDomainsToFilters() {
   }
 }
 
+/** Cắt feed ở giới hạn kích thước nhưng lùi về dấu xuống dòng cuối cùng để không chặt cụt URL thành domain hợp lệ. */
+function sliceFeedLines(raw, cap) {
+  if (typeof raw !== "string") return "";
+  if (raw.length <= cap) return raw;
+  const nl = raw.lastIndexOf("\n", cap);
+  return nl >= 0 ? raw.slice(0, nl) : "";
+}
+
 /** Tách URL từ một dòng CSV URLhaus (cột thật ở vị trí [2] và có dấu ngoặc kép). */
 function extractUrlFromCsvLine(line) {
   const cols = line.split(",");
+  const col2 = cols[2]?.trim().replace(/^"|"$/g, "");
+  if (col2 && /^https?:\/\//i.test(col2)) return col2;
+  // Fallback chỉ cho test/format cũ thiếu cột đầu; tuyệt đối bỏ qua urlhaus.abuse.ch
+  // (cột urlhaus_link tham chiếu báo cáo) để không tự đầu độc blocklist.
   for (const raw of cols) {
     const cell = raw.trim().replace(/^"|"$/g, "");
-    if (/^https?:\/\//i.test(cell)) return cell;
+    if (/^https?:\/\//i.test(cell) && hostOf(cell) !== "urlhaus.abuse.ch") return cell;
   }
   return null;
 }
@@ -138,7 +150,7 @@ async function refreshUrlhaus(store) {
       headers: { "User-Agent": "ProtogonBot/1.0 (threat-intel; discord bot)" },
     });
     if (!res.ok) return false;
-    const text = (await res.text()).slice(0, 400_000);
+    const text = sliceFeedLines(await res.text(), 400_000);
     const lines = text.split("\n").filter((l) => l && !l.startsWith("#"));
     const domains = new Set();
     for (const line of lines.slice(-URLHAUS_LINES)) {
@@ -185,7 +197,7 @@ async function refreshOpenPhish(_store) {
       headers: { "User-Agent": "ProtogonBot/1.0 (threat-intel; discord bot)" },
     });
     if (!res.ok) return false;
-    const text = (await res.text()).slice(0, 600_000);
+    const text = sliceFeedLines(await res.text(), 600_000);
     const hosts = hostsFromFeed(text);
     if (hosts.size === 0) return false;
     openphishFeedDomains = hosts;

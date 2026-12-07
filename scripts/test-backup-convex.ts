@@ -1955,6 +1955,19 @@ function makeCtx(opts: { now?: number; seed?: string | null } = {}) {
       "setRestoreOptions tắt lại được (không kẹt ở true)",
       guildRows[0].restoreClearChannelsEnabled === false && off?.restoreClearChannels === false,
     );
+
+    let nanRetThrew = false;
+    try {
+      await setRetentionWebHandler(ctx as any, {
+        token: "tok",
+        guildId: "g1",
+        keepCount: Number.NaN,
+        keepDays: 30,
+      });
+    } catch {
+      nanRetThrew = true;
+    }
+    check("setRetention từ chối NaN thay vì lưu NaN vào DB", nanRetThrew);
   }
 
   console.log(`\n${pass}/${pass + fail} ✅`);

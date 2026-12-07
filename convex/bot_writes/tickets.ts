@@ -145,17 +145,21 @@ export async function botCloseTicketHandler(ctx: MutationCtx, args: BotCloseTick
   // Trả ok thay vì ném: người dùng bấm nút trên kênh cũ vẫn không nên thấy lỗi.
   if (!ticket) return { ok: true, found: false };
   const now = Date.now();
+  const isLocking = args.status === "locked";
+  // Khi purge chuyển ticket từ `closed` → `locked`, caller không truyền lại
+  // người đóng/lý do: phải giữ nguyên metadata đóng ban đầu và mốc `closedAt`
+  // gốc để SLA `avgResolutionMs` và đồng hồ retention 180 ngày không bị lệch.
   await ctx.db.patch(ticket._id, {
-    status: args.status === "locked" ? "locked" : "closed",
-    closedById: args.closedById,
-    closedByName: args.closedByName ? args.closedByName.slice(0, 80) : undefined,
-    closeReason: args.closeReason ? args.closeReason.slice(0, 300) : undefined,
+    status: isLocking ? "locked" : "closed",
+    closedById: args.closedById ?? ticket.closedById,
+    closedByName: args.closedByName ? args.closedByName.slice(0, 80) : ticket.closedByName,
+    closeReason: args.closeReason ? args.closeReason.slice(0, 300) : ticket.closeReason,
     unbanned: args.unbanned ?? ticket.unbanned,
-    closedAt: now,
+    closedAt: isLocking ? (ticket.closedAt ?? now) : now,
     // Bot gọi mutation này NGAY SAU khi đã thu quyền + đổi tên kênh →
     // đánh dấu để job tick không thu quyền lần hai. Job "closeChannel" chỉ
     // dành cho ticket đóng từ DASHBOARD (nơi chưa ai đụng kênh).
-    ...(args.status === "locked" ? {} : { channelClosedAt: now }),
+    ...(isLocking ? {} : { channelClosedAt: now }),
   });
   return { ok: true, found: true };
 }

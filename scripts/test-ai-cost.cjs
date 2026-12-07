@@ -276,6 +276,16 @@ const T0 = Date.parse("2026-10-02T10:00:00.000Z");
     threw = true;
   }
   check("recordUsage/estimateCost với dữ liệu rác không ném", !threw);
+  const nullUsage = pricing.estimateCost("openai", { promptTokens: null, completionTokens: null });
+  check(
+    "estimateCost: promptTokens/completionTokens là null không ép thành 0 USD",
+    nullUsage.known === false && nullUsage.usd === null,
+  );
+  const emptyUsage = pricing.estimateCost("openai", { promptTokens: "", completionTokens: false });
+  check(
+    "estimateCost: chuỗi rỗng/boolean không ép thành 0 USD",
+    emptyUsage.known === false && emptyUsage.usd === null,
+  );
 }
 
 console.log(`\nKết quả AI cost: ${pass} PASS, ${fail} FAIL`);

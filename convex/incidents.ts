@@ -182,7 +182,9 @@ export const listForGuild = query({
     const incidents = groupIntoIncidents(events);
     // Mới nhất trước — người dùng muốn xem chuyện vừa xảy ra trước.
     incidents.reverse();
-    const top = incidents.slice(0, Math.min(limit ?? 50, 200));
+    const rawLimit = limit ?? 50;
+    const take = Number.isFinite(rawLimit) ? Math.max(1, Math.min(Math.floor(rawLimit), 200)) : 50;
+    const top = incidents.slice(0, take);
 
     // Gắn cờ "đã xử lý" — chỉ tra đúng các khoá SẮP TRẢ VỀ (≤200), không
     // collect toàn bộ dấu của server. Bảng dấu không có retention nên collect

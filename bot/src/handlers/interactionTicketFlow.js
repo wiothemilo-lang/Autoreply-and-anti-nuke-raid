@@ -70,7 +70,15 @@ async function ticketOpenSubmitModal(client, store, interaction) {
   const extraInput = {};
   const missingRequired = [];
   for (const f of spec.extraFields) {
-    const raw = interaction.fields.getTextInputValue(f.customId);
+    // Quản trị có thể vừa thêm/đổi ô phụ giữa lúc người dùng mở modal và bấm gửi:
+    // `getTextInputValue` sẽ ném `ModalSubmitInteractionFieldNotFound` nếu ô không
+    // tồn tại trong form đã gửi — đọc an toàn về chuỗi rỗng để kiểm tra tiếp.
+    let raw;
+    try {
+      raw = interaction.fields.getTextInputValue(f.customId);
+    } catch {
+      raw = "";
+    }
     extraInput[f.key] = raw;
     if (f.required && !String(raw ?? "").trim()) missingRequired.push(f.label);
   }

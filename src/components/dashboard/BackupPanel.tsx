@@ -685,8 +685,10 @@ export default function BackupPanel({ data }: { data: GuildData }) {
       return;
     }
     setImportBusy(true);
+    let watch = { startedAt: Date.now() };
     try {
       if (data.guild.ownedDashboardUploadOrigins?.includes(window.location.origin)) {
+        watch = { startedAt: Date.now() };
         await uploadDashboardFile(TOKEN(), data.guild.discordId, file, { purpose: "import" });
       } else {
         // 1) Xin URL upload → 2) POST file thẳng lên Convex file storage (chấp nhận
@@ -703,6 +705,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
         if (!res.ok) throw new Error(translate("Không tải file lên được — thử lại"));
         const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
         if (!storageId) throw new Error(translate("Không nhận được mã file — thử lại"));
+        watch = { startedAt: Date.now() };
         await requestImportRestore({
           token: TOKEN(),
           guildId: data.guild.discordId,
@@ -717,8 +720,8 @@ export default function BackupPanel({ data }: { data: GuildData }) {
       });
       if (fileRef.current) fileRef.current.value = "";
       setImportFileName("");
-      // Bắt đầu theo dõi: bot quét mỗi ~20s, server lớn có thể mất 1-2 phút.
-      setImportWatch({ startedAt: Date.now() });
+      // Bắt đầu theo dõi từ mốc TRƯỚC khi gửi yêu cầu để không bỏ lỡ lỗi bot báo ngay.
+      setImportWatch(watch);
     } catch (e) {
       toastConvexError(e, translate("Tải file thất bại"));
     } finally {
@@ -737,11 +740,28 @@ export default function BackupPanel({ data }: { data: GuildData }) {
       });
       return;
     }
+    // Bot chạy theo tùy chỉnh ĐÃ LƯU trên server (không nhận bản nháp cục bộ).
+    // Nếu người dùng vừa bật/tắt tùy chỉnh (đặc biệt là "xoá kênh sẵn có") mà
+    // quên bấm Lưu, chặn sớm để không xảy ra sai lệch cảnh báo phá hủy.
+    const restoreOptsDirty =
+      restoreRoles !== serverRestoreRoles ||
+      restoreEmojis !== serverRestoreEmojis ||
+      restoreMeta !== serverRestoreMeta ||
+      restoreExtras !== serverRestoreExtras ||
+      restoreClearChannels !== serverRestoreClearChannels ||
+      restoreChannels !== serverRestoreChannels ||
+      restoreMessages !== serverRestoreMessages;
+    if (restoreOptsDirty) {
+      toast.error(
+        translate("Bạn có thay đổi tùy chỉnh khôi phục chưa lưu — hãy bấm Lưu trước khi khôi phục"),
+      );
+      return;
+    }
     const { applied, skipped } = splitRestoreParts({
-      roles: restoreRoles,
-      emojis: restoreEmojis,
-      channels: restoreChannels,
-      messages: restoreMessages,
+      roles: serverRestoreRoles,
+      emojis: serverRestoreEmojis,
+      channels: serverRestoreChannels,
+      messages: serverRestoreMessages,
     });
     // Câu xác nhận gồm nhiều đoạn: dịch RIÊNG TỪNG ĐOẠN rồi nối bằng xuống dòng
     // — không nhét "\n" vào trong key từ điển (key chứa escape \n rất dễ lọt
@@ -756,7 +776,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
       translate(
         "Bot dựng lại cấu trúc theo backup (kênh đúng thứ tự, kèm role và emoji/sticker nếu backup có) rồi phục hồi tin nhắn cùng media (ảnh/video…), theo đúng Tùy chỉnh khôi phục bên dưới. Các role/kênh đang có của server này được giữ nguyên.",
       ),
-      ...(restoreClearChannels && restoreChannels
+      ...(serverRestoreClearChannels && serverRestoreChannels
         ? [
             translate(
               "NGOẠI LỆ: “xoá kênh sẵn có” đang BẬT nên các KÊNH đang có của server này sẽ bị XOÁ trước khi dựng lại — không hoàn tác được (tin nhắn trong kênh mất theo). Role thì vẫn giữ nguyên.",

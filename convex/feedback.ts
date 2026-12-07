@@ -218,7 +218,8 @@ export const list = query({
     if (!user) return null;
     const status = await getBotStatus(ctx);
     if (!isBotOwnerUser(user, status)) return null;
-    const take = Math.min(Math.max(limit ?? 50, 1), 200);
+    const rawLimit = limit ?? 50;
+    const take = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 200) : 50;
     const rows = await ctx.db.query("feedback").withIndex("by_createdAt").order("desc").take(take);
     return rows.map((r) => ({
       id: r._id,

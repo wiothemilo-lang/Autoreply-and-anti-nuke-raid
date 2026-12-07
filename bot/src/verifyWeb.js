@@ -19,6 +19,7 @@ const {
   ActionRowBuilder,
   Colors,
 } = require("discord.js");
+const { registerSweep } = require("./sweeper");
 
 /**
  * Gốc dashboard để dựng link verify.
@@ -45,6 +46,8 @@ function sweepDmCooldown(now = Date.now()) {
   }
   return removed;
 }
+
+registerSweep("verifyWeb:dmCooldown", () => sweepDmCooldown(), 5 * 60_000);
 
 /** Owner / admin / bot — không bao giờ bị auto-ban vì IP. */
 function isPrivileged(member) {

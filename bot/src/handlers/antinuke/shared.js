@@ -67,10 +67,14 @@ const normalizeBotName = (s) => (s || "").toLowerCase().replace(/[-_\s]+/g, "");
 const KNOWN_LOGGING_BOT_KEYS = new Set(KNOWN_LOGGING_BOTS.map(normalizeBotName));
 
 function isKnownLoggingBot(executor) {
-  // CHỈ miễn trừ BOT thật. Trước đây chỉ so tên nên người dùng đổi username
-  // thành "Carl-bot"/"Wick" là được bỏ qua TOÀN BỘ module nuke (mass ban,
-  // mass channel delete…). Audit log trả executor là User có cờ `bot`.
+  // CHỈ miễn trừ BOT ĐÃ XÁC MINH bởi Discord (tick VerifiedBot) — trên Discord
+  // tên bot KHÔNG duy nhất (bot có #discriminator), nên chỉ kiểm `bot === true`
+  // và tên cho phép kẻ tấn công dựng bot nuke chưa xác minh tên "Dyno"/"Carl-bot"
+  // rồi lách toàn bộ anti-nuke.
   if (executor?.bot !== true) return false;
+  const verified =
+    typeof executor.flags?.has === "function" && executor.flags.has(UserFlags.VerifiedBot);
+  if (!verified) return false;
   // Chuẩn hóa: lowercase + bỏ dấu ngăn cách (-, _, space) rồi so CHÍNH XÁC —
   // so khớp includes trước đây bị lách bằng tên giả "carlbotfan"/"freecarlbot"
   // (bot nuke mượn tên bot logging để được bỏ qua toàn bộ anti-nuke).

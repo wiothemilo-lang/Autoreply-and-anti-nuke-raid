@@ -248,27 +248,16 @@ export const botGetRelaySignatures = query({
     if (!guild || guild.relayReceive !== true) return { signatures: [] };
 
     const now = Date.now();
-    // Index by_createdAt: chỉ đọc signature còn hạn (xem relayStatus). Quét theo
-    // page thay vì `.take()` trước rồi lọc: nếu hàng trăm signature mới nhất đều
-    // loại (một burst spam), signature cũ nhưng có weight >= 2 sẽ bị bỏ qua oan.
-    // Vẫn có trần scan để một guild không thể khiến query này đọc toàn bảng.
-    const active: RelaySignature[] = [];
-    let cursor: string | null = null;
-    let scanned = 0;
-    while (scanned < MAX_DISTRIBUTABLE_SCAN) {
-      const page = await ctx.db
-        .query("relaySignatures")
-        .withIndex("by_createdAt", (q) => q.gt("createdAt", now - TTL_MS))
-        .order("desc")
-        .paginate({ cursor, numItems: Math.min(100, MAX_DISTRIBUTABLE_SCAN - scanned) });
-      active.push(...page.page);
-      scanned += page.page.length;
-      const enough = active.filter(
-        (s) => now - s.createdAt < 2 * 60 * 60 * 1000 || effectiveWeight(s) >= MIN_WEIGHT_AGED,
-      ).length;
-      if (page.isDone || !page.continueCursor || enough >= MAX_FETCH) break;
-      cursor = page.continueCursor;
-    }
+    // Index by_createdAt: chỉ đọc signature còn hạn (xem relayStatus).
+    // Convex production CHỈ cho phép tối đa 1 lệnh `.paginate()` trong 1 query —
+    // gọi trong vòng lặp sẽ ném lỗi runtime ngay khi có >100 bản ghi. Dùng
+    // `.take(MAX_DISTRIBUTABLE_SCAN)` (trần 400) vừa giữ trần đọc vừa an toàn
+    // tuyệt đối trên production.
+    const active = await ctx.db
+      .query("relaySignatures")
+      .withIndex("by_createdAt", (q) => q.gt("createdAt", now - TTL_MS))
+      .order("desc")
+      .take(MAX_DISTRIBUTABLE_SCAN);
     const distributable = active.filter(
       (s) => now - s.createdAt < 2 * 60 * 60 * 1000 || effectiveWeight(s) >= MIN_WEIGHT_AGED,
     );

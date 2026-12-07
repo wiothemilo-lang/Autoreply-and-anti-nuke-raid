@@ -301,6 +301,18 @@ console.log("\n── ngưỡng nhiệt: 4 field phụ thuộc nhau ──");
   // current không có gì → lấy HEAT_DEFAULTS.
   const fallback = sanitizeImportedConfig({ heatWarnAt: 5 });
   check("không có current → vẫn hợp lệ theo mặc định", fallback.patch.heatWarnAt === 5);
+
+  // Import timeout <= current.heatWarnAt (không kèm heatWarnAt) phải bị từ chối để giữ warn < timeout.
+  const clashWarn = sanitizeImportedConfig(
+    { heatTimeoutAt: 20, heatKickAt: 50, heatBanAt: 80 },
+    { heatWarnAt: 35 },
+  );
+  check(
+    "timeout <= current.heatWarnAt bị từ chối, không phá bất biến DB",
+    clashWarn.patch.heatTimeoutAt === undefined && clashWarn.invalid.includes("heatTimeoutAt"),
+  );
+  const badTypeWarn = sanitizeImportedConfig({ heatWarnAt: "abc" });
+  check("heatWarnAt sai kiểu được báo vào invalid", badTypeWarn.invalid.includes("heatWarnAt"));
 }
 
 console.log("\n── vòng tròn: export → import giữ nguyên cấu hình ──");

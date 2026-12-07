@@ -82,8 +82,23 @@ export async function botModuleUpdateHandler(ctx: MutationCtx, args: BotModuleUp
     .first();
   const patch: Record<string, unknown> = { updatedAt: Date.now() };
   if (args.enabled !== undefined) patch.enabled = args.enabled;
-  if (args.threshold !== undefined) patch.threshold = Math.max(1, args.threshold);
-  if (args.windowSeconds !== undefined) patch.windowSeconds = Math.max(1, args.windowSeconds);
+  const clampFinite = (val: number, min: number, max: number) =>
+    Number.isFinite(val) ? Math.max(min, Math.min(max, Math.floor(val))) : undefined;
+  const threshold = args.threshold !== undefined ? clampFinite(args.threshold, 1, 100) : undefined;
+  const windowSeconds =
+    args.windowSeconds !== undefined ? clampFinite(args.windowSeconds, 1, 3600) : undefined;
+  const timeoutSeconds =
+    args.timeoutSeconds !== undefined ? clampFinite(args.timeoutSeconds, 1, 86400) : undefined;
+  const heat = args.heat !== undefined ? clampFinite(args.heat, 1, 100) : undefined;
+  const whitelistRoles =
+    args.whitelistRoles !== undefined
+      ? [
+          ...new Set(args.whitelistRoles.map((r) => r.trim()).filter((r) => /^\d{15,20}$/.test(r))),
+        ].slice(0, 100)
+      : undefined;
+
+  if (threshold !== undefined) patch.threshold = threshold;
+  if (windowSeconds !== undefined) patch.windowSeconds = windowSeconds;
   if (args.actions !== undefined) {
     const { actions, strongest } = normalizeActions(args.actions);
     patch.actions = actions;
@@ -92,9 +107,9 @@ export async function botModuleUpdateHandler(ctx: MutationCtx, args: BotModuleUp
     patch.punish = args.punish;
     patch.actions = [args.punish];
   }
-  if (args.timeoutSeconds !== undefined) patch.timeoutSeconds = Math.max(1, args.timeoutSeconds);
-  if (args.whitelistRoles !== undefined) patch.whitelistRoles = args.whitelistRoles;
-  if (args.heat !== undefined) patch.heat = Math.max(1, Math.min(100, args.heat));
+  if (timeoutSeconds !== undefined) patch.timeoutSeconds = timeoutSeconds;
+  if (whitelistRoles !== undefined) patch.whitelistRoles = whitelistRoles;
+  if (heat !== undefined) patch.heat = heat;
   if (mod) {
     await ctx.db.patch(mod._id, patch);
   } else {
@@ -104,13 +119,13 @@ export async function botModuleUpdateHandler(ctx: MutationCtx, args: BotModuleUp
       guildId: args.guildId,
       module: args.module,
       enabled: args.enabled ?? true,
-      threshold: args.threshold ?? 5,
-      windowSeconds: args.windowSeconds ?? 10,
+      threshold: threshold ?? 5,
+      windowSeconds: windowSeconds ?? 10,
       punish,
       actions: actions.length > 0 ? actions : [punish],
-      timeoutSeconds: args.timeoutSeconds ?? 300,
-      whitelistRoles: args.whitelistRoles ?? [],
-      heat: args.heat ?? 10,
+      timeoutSeconds: timeoutSeconds ?? 300,
+      whitelistRoles: whitelistRoles ?? [],
+      heat: heat ?? 10,
       updatedAt: Date.now(),
     });
   }

@@ -331,6 +331,13 @@ export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettin
   //
   // patch.X chỉ CÓ khi đối số tương ứng được truyền vào, nên phải so đè
   // điều kiện "được truyền" — không thì sửa màu sẽ không phải là sửa tiêu đề.
+  const effectivePanelChannel =
+    "ticketPanelChannelId" in patch ? patch.ticketPanelChannelId : guild.ticketPanelChannelId;
+  // Nếu chủ server vừa xoá kênh panel, dọn luôn cờ `ticketSendPanel` để tránh
+  // job kẹt vĩnh viễn và làm TTL cache tụt từ 90 phút xuống 30 giây.
+  if (args.ticketSendPanel === undefined && !effectivePanelChannel && guild.ticketSendPanel) {
+    patch.ticketSendPanel = false;
+  }
   if (args.ticketSendPanel === undefined) {
     const touched = (provided: boolean, next: unknown, prev: unknown) =>
       provided && (next ?? null) !== (prev ?? null);
@@ -353,9 +360,9 @@ export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettin
       (args.ticketShowAppealButton !== undefined &&
         args.ticketShowAppealButton !== (guild.ticketShowAppealButton ?? true));
     const ticketOn = args.ticketEnabled ?? guild.ticketEnabled ?? false;
-    // Chỉ dán lại khi đã có kênh panel: không có chỗ nào dán thì bật cờ là
-    // vô nghĩa, bot sẽ báo lỗi cấu hình rồi xoá cờ ngay.
-    const hasPanelChannel = Boolean(patch.ticketPanelChannelId ?? guild.ticketPanelChannelId);
+    // Chỉ dán lại khi đã có kênh panel hiệu lực (KHÔNG dùng `??` khi patch cố
+    // tình đặt `undefined` để xoá kênh).
+    const hasPanelChannel = Boolean(effectivePanelChannel);
     if (ticketOn && hasPanelChannel && panelContentChanged) patch.ticketSendPanel = true;
   }
 
