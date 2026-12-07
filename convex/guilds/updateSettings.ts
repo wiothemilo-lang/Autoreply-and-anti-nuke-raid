@@ -10,11 +10,11 @@ import { v, ConvexError } from "convex/values";
 import type { ObjectType } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { clampReportMinEvents, clampReportMinIntervalMinutes } from "../reports";
-import { getUserByToken, canManageGuild } from "../auth";
+import { requireManagedGuild } from "../auth";
 import { HEAT_DEFAULTS } from "../modules";
-import { assertWithinLimit } from "../limits";
+import { assertWithinLimit, sanitizeSnowflakes } from "../limits";
 import { isIpCollectionEnabled, IP_COLLECTION_LOCK_REASON } from "../ipCollectionLock";
-import { THEME_KEYS } from "../guildConfig";
+import { THEME_KEYS, cleanUrlOrColor } from "../guildConfig";
 import { reconcileGreetingImages } from "./greetingImages";
 
 /**
@@ -22,18 +22,6 @@ import { reconcileGreetingImages } from "./greetingImages";
  * cùng lúc vào `bot/src/logI18n.js` — cổng tĩnh chặn lệch.
  */
 export const LOG_LANGS = ["vi", "en", "de"] as const;
-
-/**
- * Làm sạch field embed welcome/goodbye v2: màu phải #hex (3/4/6 ký tự), ảnh
- * phải URL http(s) hợp lệ. Giá trị rác từ dashboard bị NUÔT thay vì lưu dơ —
- * bot gửi embed sẽ lỗi nếu màu không parse được.
- */
-function cleanGreetingField(field: string, val: string): string | undefined {
-  const s = val.trim();
-  if (!s) return undefined;
-  if (field.endsWith("Color")) return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s.toLowerCase() : undefined;
-  return /^https?:\/\/\S+$/.test(s) && s.length <= 2000 ? s : undefined;
-}
 
 export const updateSettingsArgs = {
   token: v.string(),
@@ -163,12 +151,7 @@ export const updateSettingsArgs = {
 export type UpdateSettingsArgs = ObjectType<typeof updateSettingsArgs>;
 
 export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettingsArgs) {
-  const user = await getUserByToken(ctx, args.token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
+  const { guild } = await requireManagedGuild(ctx, args.token, args.guildId);
   // settingsChangedAt = tín hiệu riêng cho bot biết "cấu hình vừa đổi" (xem
   // schema.ts). `updatedAt` không dùng được vì chính bot bump nó mỗi lượt sync.
   const patch: Record<string, unknown> = { updatedAt: Date.now(), settingsChangedAt: Date.now() };
@@ -230,7 +213,7 @@ export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettin
   ] as const) {
     const val = args[f];
     if (val === undefined) continue;
-    patch[f] = val ? cleanGreetingField(f, val) : undefined;
+    patch[f] = val ? cleanUrlOrColor(f, val) : undefined;
   }
   if (args.autoroleEnabled !== undefined) patch.autoroleEnabled = args.autoroleEnabled;
   if (args.autoroleRoleId !== undefined)
@@ -246,11 +229,11 @@ export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettin
   if (args.goodbyeCardEnabled !== undefined) patch.goodbyeCardEnabled = args.goodbyeCardEnabled;
   if (args.welcomeCardBackground !== undefined)
     patch.welcomeCardBackground = args.welcomeCardBackground
-      ? cleanGreetingField("welcomeCardBackground", args.welcomeCardBackground)
+      ? cleanUrlOrColor("welcomeCardBackground", args.welcomeCardBackground)
       : undefined;
   if (args.goodbyeCardBackground !== undefined)
     patch.goodbyeCardBackground = args.goodbyeCardBackground
-      ? cleanGreetingField("goodbyeCardBackground", args.goodbyeCardBackground)
+      ? cleanUrlOrColor("goodbyeCardBackground", args.goodbyeCardBackground)
       : undefined;
   if (args.raidHuntEnabled !== undefined) patch.raidHuntEnabled = args.raidHuntEnabled;
   // ═══ TICKET ═══
@@ -437,42 +420,15 @@ export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettin
     }
     patch.punishNotice = next;
   }
-  if (args.whitelistUsers !== undefined) {
-    const ids = args.whitelistUsers
-      .map((id) => id.trim())
-      .filter((id) => /^\d{15,20}$/.test(id))
-      .slice(0, 100);
-    patch.whitelistUsers = [...new Set(ids)];
-  }
-  if (args.whitelistRoles !== undefined) {
-    const ids = args.whitelistRoles
-      .map((id) => id.trim())
-      .filter((id) => /^\d{15,20}$/.test(id))
-      .slice(0, 100);
-    patch.whitelistRoles = [...new Set(ids)];
-  }
-  if (args.modRoles !== undefined) {
+  if (args.whitelistUsers !== undefined)
+    patch.whitelistUsers = sanitizeSnowflakes(args.whitelistUsers, 100);
+  if (args.whitelistRoles !== undefined)
+    patch.whitelistRoles = sanitizeSnowflakes(args.whitelistRoles, 100);
+  if (args.modRoles !== undefined)
     // Validate: chỉ Discord snowflake ID hợp lệ, tối đa 50 — mod/admin role là
     // dữ liệu quyết định AI được miễn trừ phạt chống nuke nên phải sạch.
-    patch.modRoles = [
-      ...new Set(
-        args.modRoles
-          .map((id) => id.trim())
-          .filter((id) => /^\d{15,20}$/.test(id))
-          .slice(0, 50),
-      ),
-    ];
-  }
-  if (args.adminRoles !== undefined) {
-    patch.adminRoles = [
-      ...new Set(
-        args.adminRoles
-          .map((id) => id.trim())
-          .filter((id) => /^\d{15,20}$/.test(id))
-          .slice(0, 50),
-      ),
-    ];
-  }
+    patch.modRoles = sanitizeSnowflakes(args.modRoles, 50);
+  if (args.adminRoles !== undefined) patch.adminRoles = sanitizeSnowflakes(args.adminRoles, 50);
   if (args.badWords !== undefined) {
     // Trần cứng dùng chung cho mọi server (convex/limits.ts).
     assertWithinLimit("badWords", args.badWords.length);
@@ -534,13 +490,8 @@ export async function updateSettingsHandler(ctx: MutationCtx, args: UpdateSettin
   if (args.joinGateRequireFlag !== undefined) patch.joinGateRequireFlag = args.joinGateRequireFlag;
   if (args.joinGateRaidKick !== undefined) patch.joinGateRaidKick = args.joinGateRaidKick;
   if (args.joinGatePunish !== undefined) patch.joinGatePunish = args.joinGatePunish;
-  if (args.joinGateWhitelist !== undefined) {
-    const ids = args.joinGateWhitelist
-      .map((id) => id.trim())
-      .filter((id) => /^\d{15,20}$/.test(id))
-      .slice(0, 100);
-    patch.joinGateWhitelist = [...new Set(ids)];
-  }
+  if (args.joinGateWhitelist !== undefined)
+    patch.joinGateWhitelist = sanitizeSnowflakes(args.joinGateWhitelist, 100);
   if (args.heatRepeatMultiplier !== undefined) {
     if (!Number.isFinite(args.heatRepeatMultiplier))
       throw new Error("Hệ số nhân tái phạm không hợp lệ");

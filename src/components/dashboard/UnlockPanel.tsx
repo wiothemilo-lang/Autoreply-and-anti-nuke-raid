@@ -13,8 +13,6 @@ import { hiddenUnlockKey } from "../../lib/hiddenUnlock";
 
 import { translate } from "../../lib/i18n";
 
-export { hiddenUnlockKey } from "../../lib/hiddenUnlock";
-
 export default function UnlockPanel({
   data,
   onUnlocked,

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { UserRound } from "lucide-react";
 import type { ChannelInfo, EmojiInfo } from "../../lib/types";
+import { discordEmojiUrl } from "../../lib/discord";
 import { translate } from "../../lib/i18n";
 
 /**
@@ -46,8 +47,6 @@ export function fillPreviewSample(template: string, s: GreetingSample): string {
 
 /** ID mẫu — chỉ để tokenizer nhận ra là mention, không bao giờ gửi lên Discord. */
 const SAMPLE_USER_ID = "000000000000000000";
-
-const EMOJI_CDN = "https://cdn.discordapp.com/emojis";
 
 type Token =
   | { t: "text"; v: string }
@@ -135,7 +134,7 @@ function renderTokens(text: string, channels: ChannelInfo[], emojis: EmojiInfo[]
     return (
       <img
         key={i}
-        src={`${EMOJI_CDN}/${tk.id}.${tk.animated ? "gif" : "png"}?size=44`}
+        src={discordEmojiUrl(tk.id, tk.animated)}
         alt={`:${tk.name}:`}
         title={known ? `:${tk.name}:` : translate("Emoji này không có trong server")}
         className={`mx-px inline-block h-[1.375em] w-[1.375em] translate-y-[0.24em] object-contain ${

@@ -18,7 +18,7 @@ export const SILENT_VERIFIER_KEY = "wio_silent_verifier";
 export const SILENT_STATE_KEY = "wio_silent_state";
 
 /** Chỉ lưu đăng nhập tối đa 7 ngày khi bật "Lưu đăng nhập". */
-export const SESSION_EXPIRY_DAYS = 7;
+const SESSION_EXPIRY_DAYS = 7;
 
 interface StoredSession {
   t: string;
@@ -242,7 +242,12 @@ export function redirectUri(): string {
   return `${window.location.origin}/discord/callback`;
 }
 
-export function buildAuthorizeUrl(clientId: string, state: string, challenge: string): string {
+function buildDiscordOAuthUrl(
+  clientId: string,
+  state: string,
+  challenge: string,
+  prompt: "consent" | "none",
+): string {
   const params = new URLSearchParams({
     client_id: clientId,
     response_type: "code",
@@ -251,9 +256,13 @@ export function buildAuthorizeUrl(clientId: string, state: string, challenge: st
     state,
     code_challenge: challenge,
     code_challenge_method: "S256",
-    prompt: "consent",
+    prompt,
   });
   return `https://discord.com/oauth2/authorize?${params.toString()}`;
+}
+
+export function buildAuthorizeUrl(clientId: string, state: string, challenge: string): string {
+  return buildDiscordOAuthUrl(clientId, state, challenge, "consent");
 }
 
 /**
@@ -266,17 +275,7 @@ export function buildSilentAuthorizeUrl(
   state: string,
   challenge: string,
 ): string {
-  const params = new URLSearchParams({
-    client_id: clientId,
-    response_type: "code",
-    redirect_uri: redirectUri(),
-    scope: "identify guilds",
-    state,
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    prompt: "none",
-  });
-  return `https://discord.com/oauth2/authorize?${params.toString()}`;
+  return buildDiscordOAuthUrl(clientId, state, challenge, "none");
 }
 
 export function discordAvatarUrl(
@@ -304,4 +303,19 @@ export function buildBotInviteUrl(clientId: string): string {
     scope: "bot applications.commands",
   });
   return `https://discord.com/oauth2/authorize?${params.toString()}`;
+}
+
+/** URL ảnh emoji tuỳ chỉnh trên CDN Discord. */
+export function discordEmojiUrl(id: string, animated?: boolean, size = 44): string {
+  return `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "png"}?size=${size}`;
+}
+
+/** Lọc danh sách kênh có thể gửi tin nhắn (văn bản = 0, thông báo = 5). */
+export function filterTextChannels<T extends { type: number }>(channels: readonly T[]): T[] {
+  return channels.filter((c) => c.type === 0 || c.type === 5);
+}
+
+/** Lọc danh sách role có thể gán (bỏ @everyone). */
+export function filterAssignableRoles<T extends { name: string }>(roles: readonly T[]): T[] {
+  return roles.filter((r) => r.name !== "@everyone");
 }

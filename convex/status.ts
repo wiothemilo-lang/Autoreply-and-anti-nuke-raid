@@ -1,8 +1,9 @@
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 import { getUserByToken } from "./auth";
-import { isBotAdminUser, isBotOwnerUser } from "./hidden";
+import { getBotStatus, isBotAdminUser, isBotOwnerUser } from "./hidden";
 import { requireBotKeyStrict } from "./botAuth";
+import { clampInt } from "./limits";
 // Cửa sổ "bot còn online" (2 nhịp sync) — hằng số dùng CHUNG với
 // convex/backup.ts để hai màn hình không trả lời hai đáp án khác nhau về
 // cùng một con bot. Nhịp thật + lý do chọn 2 nhịp: xem convex/heartbeat.ts.
@@ -19,10 +20,7 @@ export const isOwner = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return false;
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     return isBotOwnerUser(user, status);
   },
 });
@@ -41,10 +39,7 @@ export const isAdmin = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return false;
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     return isBotAdminUser(user, status);
   },
 });
@@ -60,31 +55,14 @@ export const heartbeat = mutation({
     botKey: v.optional(v.string()),
   },
   handler: async (ctx, { botKey, online, guildCount, memberCount, version }) => {
-    await requireBotKeyStrict(ctx, botKey);
-    const now = Date.now();
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
-    if (status) {
-      await ctx.db.patch(status._id, {
-        online,
-        guildCount,
-        memberCount,
-        lastHeartbeat: now,
-        version,
-      });
-    } else {
-      await ctx.db.insert("botStatus", {
-        kind: "status" as const,
-        online,
-        guildCount,
-        memberCount,
-        lastHeartbeat: now,
-        startedAt: now,
-        version,
-      });
-    }
+    const status = await requireBotKeyStrict(ctx, botKey);
+    await ctx.db.patch(status._id, {
+      online,
+      guildCount,
+      memberCount,
+      lastHeartbeat: Date.now(),
+      version,
+    });
     return { ok: true };
   },
 });
@@ -108,8 +86,7 @@ export const reportCardCapability = mutation({
     botKey: v.optional(v.string()),
   },
   handler: async (ctx, { botKey, ready, reason }) => {
-    await requireBotKeyStrict(ctx, botKey);
-    const now = Date.now();
+    const status = await requireBotKeyStrict(ctx, botKey);
     const patch = {
       cardReady: ready,
       // Vẽ được thì xoá lý do cũ (tránh lý do của lần hỏng trước còn nằm lại).
@@ -117,24 +94,7 @@ export const reportCardCapability = mutation({
         ? undefined
         : String(reason || "Lý do không xác định").slice(0, 200),
     };
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
-    if (status) {
-      await ctx.db.patch(status._id, patch);
-    } else {
-      await ctx.db.insert("botStatus", {
-        kind: "status" as const,
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        ...patch,
-      });
-    }
+    await ctx.db.patch(status._id, patch);
     return { ok: true, cardReady: ready };
   },
 });
@@ -160,10 +120,7 @@ export const getJobBacklog = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return null;
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     if (!isBotAdminUser(user, status)) return null;
 
     const now = Date.now();
@@ -226,10 +183,7 @@ export const getHostHealth = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return null;
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     if (!isBotAdminUser(user, status)) return null;
     const health = status?.hostHealth;
     if (!health) return null;
@@ -247,10 +201,7 @@ export const getAiHealth = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return null;
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     if (!isBotAdminUser(user, status)) return null;
     const ai = status?.aiHealth;
     if (!ai) return null;
@@ -298,7 +249,7 @@ export const reportHealth = mutation({
       reportedAt,
     },
   ) => {
-    await requireBotKeyStrict(ctx, botKey);
+    const status = await requireBotKeyStrict(ctx, botKey);
     const health = {
       level,
       // undefined = không đo được → bỏ trường, KHÔNG ép về 0 (0% là "còn rất
@@ -312,25 +263,7 @@ export const reportHealth = mutation({
       ...(typeof gatewayDisconnects === "number" ? { gatewayDisconnects } : {}),
       reportedAt: reportedAt || Date.now(),
     };
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
-    if (status) {
-      await ctx.db.patch(status._id, { hostHealth: health });
-    } else {
-      const now = Date.now();
-      await ctx.db.insert("botStatus", {
-        kind: "status" as const,
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        hostHealth: health,
-      });
-    }
+    await ctx.db.patch(status._id, { hostHealth: health });
     return { ok: true, level };
   },
 });
@@ -340,10 +273,7 @@ export const botStatus = query({
   // (đây là query công khai, không nhạy cảm).
   args: { botKey: v.optional(v.string()) },
   handler: async (ctx, _args) => {
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     if (!status) {
       return {
         online: false,
@@ -391,10 +321,7 @@ export const getMetrics = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return null;
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     if (!isBotAdminUser(user, status)) return null;
     const row = await ctx.db
       .query("botMetrics")
@@ -423,13 +350,9 @@ export const getMetricsHistory = query({
   handler: async (ctx, { token, limit }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return [];
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     if (!isBotAdminUser(user, status)) return [];
-    const rawLimit = limit ?? 288;
-    const take = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 576) : 288;
+    const take = clampInt(limit, 1, 576, 288);
     const rows = await ctx.db
       .query("botMetrics")
       .withIndex("by_kind_at", (q) => q.eq("kind", "sample"))

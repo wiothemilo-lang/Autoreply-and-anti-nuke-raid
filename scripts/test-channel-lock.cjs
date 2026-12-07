@@ -43,8 +43,8 @@ fs.writeFileSync(
   `const calls = [];
 const real = require(${JSON.stringify(path.join(__dirname, "..", "bot", "src", "util.js"))});
 module.exports = {
+  ...real,
   calls,
-  formatDuration: real.formatDuration,
   logEmbed: (o) => o,
   sendLog: async (guild, cfg, embed) => { calls.push({ guildId: guild && guild.id, embed }); },
 };

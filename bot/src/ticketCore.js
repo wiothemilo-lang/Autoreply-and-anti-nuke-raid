@@ -59,12 +59,7 @@ function escapeMentions(text) {
     .replace(/<@&\d+>/g, (m) => `<@&${ZERO_WIDTH}${m.slice(3)}`);
 }
 
-/** Cắt chuỗi kèm dấu "…" khi bị cắt. */
-function clip(text, max) {
-  const s = String(text ?? "");
-  if (s.length <= max) return s;
-  return `${s.slice(0, Math.max(0, max - 1))}…`;
-}
+const { clip } = require("./util");
 
 /**
  * Chuẩn hoá + escape nội dung người dùng trước khi nhét vào embed.

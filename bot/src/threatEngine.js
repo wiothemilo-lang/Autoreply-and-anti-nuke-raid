@@ -484,5 +484,4 @@ module.exports = {
   selfTestKeywords,
   backfillFromSamples,
   noteFlaggedMessage,
-  noteFlaggedMessages,
 };

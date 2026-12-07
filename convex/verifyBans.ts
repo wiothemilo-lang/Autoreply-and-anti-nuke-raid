@@ -13,28 +13,18 @@
 
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { canManageGuild, getUserByToken } from "./auth";
+import { getManagedGuild, requireManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
-import { IP_BAN_MAX_DAYS, clampBanDays } from "./verifyCrypto";
+import { IP_BAN_MAX_DAYS, clampBanDays, isHex64 } from "./verifyCrypto";
 
 /** Trần số bản ghi trả về mỗi lần đọc — bảng này nhỏ nhưng vẫn phải có trần. */
 const LIST_TAKE = 200;
-
-function isHex64(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
-}
 
 /** Dashboard: danh sách IP đang bị ban của server (kèm trạng thái hết hạn). */
 export const listIpBans = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) return null;
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    if (!(await getManagedGuild(ctx, args.token, args.guildId))) return null;
     const now = Date.now();
     const rows = await ctx.db
       .query("ipBans")
@@ -83,13 +73,7 @@ export const createIpBan = mutation({
     evidenceUserId: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) throw new Error("Chưa đăng nhập");
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền");
+    const { user } = await requireManagedGuild(ctx, args.token, args.guildId, "Không có quyền");
 
     let hash = isHex64(args.ipHash) ? args.ipHash : "";
     let prefixHash: string | undefined;
@@ -167,13 +151,7 @@ export const createIpBan = mutation({
 export const revokeIpBan = mutation({
   args: { token: v.string(), guildId: v.string(), id: v.id("ipBans") },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) throw new Error("Chưa đăng nhập");
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền");
+    const { user } = await requireManagedGuild(ctx, args.token, args.guildId, "Không có quyền");
     const row = await ctx.db.get(args.id);
     if (!row || row.guildId !== args.guildId) throw new Error("Không tìm thấy");
     await ctx.db.patch(args.id, { active: false });
@@ -292,13 +270,7 @@ export const botReplaceGuildBans = mutation({
 export const ipBanSummary = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) return null;
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    if (!(await getManagedGuild(ctx, args.token, args.guildId))) return null;
     const now = Date.now();
     const rows = await ctx.db
       .query("ipBans")

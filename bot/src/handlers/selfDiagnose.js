@@ -184,7 +184,7 @@ ${ctx ? `\nĐoạn code tại ${ctx.file}:${ctx.line}:\n${ctx.snippet}` : ""}`;
 /** Đăng embed đề xuất vá vào kênh log chung của tối đa 3 server. */
 async function postProposal(kind, reason, { severity, cause, fix, diff }, ctx) {
   if (!client?.guilds?.cache) return;
-  const { logEmbed, sendLog, Colors } = require("../util");
+  const { logEmbed, broadcastLogEmbed, Colors } = require("../util");
   const color =
     severity === "high" ? Colors.Red : severity === "medium" ? Colors.Orange : Colors.Yellow;
   const fields = [
@@ -207,18 +207,7 @@ async function postProposal(kind, reason, { severity, cause, fix, diff }, ctx) {
     fields,
     footer: "Protogon · Self-Diagnose",
   });
-  let sent = 0;
-  for (const guild of client.guilds.cache.values()) {
-    if (sent >= MAX_GUILDS) break;
-    try {
-      const config = await store?.getConfig?.(guild.id);
-      if (!config) continue;
-      await sendLog(guild, config, embed, "general");
-      sent++;
-    } catch {
-      // guild chưa set log — bỏ qua
-    }
-  }
+  await broadcastLogEmbed(client, store, embed, { maxGuilds: MAX_GUILDS, eventType: "general" });
 }
 
 module.exports = { attach, setEnabledFromJobs, diagnoseError };

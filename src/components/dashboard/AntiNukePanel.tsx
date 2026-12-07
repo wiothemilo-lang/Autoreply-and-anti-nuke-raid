@@ -9,14 +9,13 @@ import { Label } from "../ui/label";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { useState } from "react";
-import { moduleMeta, DEFAULT_MODULE_ACTIONS, NUKE_GROUPS, NUKE_MODULES } from "../../lib/constants";
-import ModuleCard, { ModuleNumber } from "./ModuleCard";
+import { NUKE_GROUPS, NUKE_MODULES } from "../../lib/constants";
+import ModuleCard, { ModuleNumber, resolveModuleConfig } from "./ModuleCard";
 import type { GuildData, ModuleConfig, RaidIntel } from "../../lib/types";
 import { getSessionToken } from "../../lib/discord";
 import { timeAgo } from "../../lib/utils";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 export default function AntiNukePanel({ data }: { data: GuildData }) {
   const updateModule = useMutation(api.antinuke.updateModule);
@@ -27,30 +26,14 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
   const applyPreset = useMutation(api.presets.applyPreset);
   const setRelaySettings = useMutation(api.relay.setRelaySettings);
   const relayStatus = useQuery(api.relay.relayStatus, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: data.guild.discordId,
   });
 
   const [presetApplying, setPresetApplying] = useState<string | null>(null);
   const [confirmPreset, setConfirmPreset] = useState<string | null>(null);
 
-  function configFor(module: string): ModuleConfig {
-    const found = data.modules.find((m) => m.module === module);
-    const meta = moduleMeta(module);
-    return (
-      found ?? {
-        module,
-        enabled: true,
-        threshold: meta.defaultThreshold,
-        windowSeconds: meta.defaultWindowSeconds,
-        punish: meta.defaultPunish,
-        actions: DEFAULT_MODULE_ACTIONS[module] ?? [meta.defaultPunish],
-        timeoutSeconds: 300,
-        whitelistRoles: [],
-        heat: meta.defaultHeat,
-      }
-    );
-  }
+  const configFor = (module: string) => resolveModuleConfig(data.modules, module);
 
   async function patchModule(
     module: string,
@@ -58,7 +41,12 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
     successMsg?: string,
   ): Promise<boolean> {
     try {
-      await updateModule({ token: TOKEN(), guildId: data.guild.discordId, module, ...patch });
+      await updateModule({
+        token: getSessionToken(),
+        guildId: data.guild.discordId,
+        module,
+        ...patch,
+      });
       if (successMsg) toast.success(successMsg);
       return true;
     } catch (e) {
@@ -69,7 +57,7 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
 
   async function toggleGlobal(enabled: boolean): Promise<boolean> {
     try {
-      await setGlobal({ token: TOKEN(), guildId: data.guild.discordId, enabled });
+      await setGlobal({ token: getSessionToken(), guildId: data.guild.discordId, enabled });
       toast.success(
         enabled ? translate("Đã bật toàn bộ chống nuke") : translate("Đã tắt toàn bộ chống nuke"),
       );
@@ -85,7 +73,7 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
     setConfirmPreset(null);
     try {
       const res = await applyPreset({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         preset: key as "small" | "community" | "highrisk",
       });
@@ -107,7 +95,11 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
     value: boolean,
   ): Promise<boolean> {
     try {
-      await setRelaySettings({ token: TOKEN(), guildId: data.guild.discordId, [field]: value });
+      await setRelaySettings({
+        token: getSessionToken(),
+        guildId: data.guild.discordId,
+        [field]: value,
+      });
       toast.success(
         value ? translate("Đã bật chia sẻ threat relay") : translate("Đã tắt threat relay"),
       );
@@ -120,7 +112,7 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
 
   async function setLockdown(patch: { enabled?: boolean; minutes?: number }): Promise<boolean> {
     try {
-      await updateLockdown({ token: TOKEN(), guildId: data.guild.discordId, ...patch });
+      await updateLockdown({ token: getSessionToken(), guildId: data.guild.discordId, ...patch });
       toast.success(translate("Đã lưu cài đặt khóa kênh"));
       return true;
     } catch (e) {
@@ -131,7 +123,7 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
 
   async function unlockNow() {
     try {
-      await requestUnlock({ token: TOKEN(), guildId: data.guild.discordId });
+      await requestUnlock({ token: getSessionToken(), guildId: data.guild.discordId });
       toast.success(translate("Đã yêu cầu mở khóa — bot thực hiện trong vài giây"));
     } catch (e) {
       toastConvexError(e, translate("Thất bại"));
@@ -144,7 +136,7 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
     rollbackEnabled?: boolean;
   }): Promise<boolean> {
     try {
-      await updateSettings({ token: TOKEN(), guildId: data.guild.discordId, ...patch });
+      await updateSettings({ token: getSessionToken(), guildId: data.guild.discordId, ...patch });
       toast.success(translate("Đã lưu cài đặt Raid Intel — bot áp dụng trong khoảng 3 phút"));
       return true;
     } catch (e) {
@@ -158,7 +150,12 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
     try {
       await Promise.all(
         modules.map((m) =>
-          updateModule({ token: TOKEN(), guildId: data.guild.discordId, module: m, enabled }),
+          updateModule({
+            token: getSessionToken(),
+            guildId: data.guild.discordId,
+            module: m,
+            enabled,
+          }),
         ),
       );
       toast.success(
@@ -172,7 +169,7 @@ export default function AntiNukePanel({ data }: { data: GuildData }) {
   }
 
   const raidIntel = useQuery(api.antinuke.raidIntel, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: data.guild.discordId,
   }) as RaidIntel | null | undefined;
 

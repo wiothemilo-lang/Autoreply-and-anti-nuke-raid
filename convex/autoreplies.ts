@@ -1,18 +1,13 @@
 import { mutation, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { requireManagedGuild } from "./auth";
 import { requireBotOwner } from "./hidden";
-import { assertWithinLimit } from "./limits";
+import { assertWithinLimit, sanitizeSnowflakes } from "./limits";
 
 async function assertManage(ctx: MutationCtx, token: string, guildId: string) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
+  const { user, guild } = await requireManagedGuild(ctx, token, guildId);
   await requireBotOwner(ctx, user);
-  return guild!;
+  return guild;
 }
 
 /** Chuẩn hoá danh sách từ khóa (trim, bỏ rỗng, bỏ trùng, trần 30). */
@@ -29,14 +24,7 @@ function cleanKeywords(list: string[]) {
 
 /** Chuẩn hoá danh sách kênh (chỉ snowflake, bỏ trùng, trần 100). */
 function cleanChannels(list: string[]) {
-  return [
-    ...new Set(
-      list
-        .map((c: string) => c.trim())
-        .filter((c: string) => /^\d{15,20}$/.test(c))
-        .slice(0, 100),
-    ),
-  ];
+  return sanitizeSnowflakes(list, 100);
 }
 
 function cleanRuleInput(input: {

@@ -1,7 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getUserByToken } from "./auth";
-import { getBotStatus, isBotAdminUser, requireBotAdmin } from "./hidden";
+import { cleanControlChars, getBotStatus, isBotAdminUser, requireBotAdmin } from "./hidden";
 import { requireBotKeyStrict } from "./botAuth";
 
 /**
@@ -42,23 +42,8 @@ export const getSettings = query({
 export const setEnabled = mutation({
   args: { token: v.string(), enabled: v.boolean() },
   handler: async (ctx, { token, enabled }) => {
-    await requireAdmin(ctx, token);
-    const status = await getBotStatus(ctx);
-    if (status) {
-      await ctx.db.patch(status._id, { selfDiagnoseEnabled: enabled });
-    } else {
-      const now = Date.now();
-      await ctx.db.insert("botStatus", {
-        kind: "status",
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        selfDiagnoseEnabled: enabled,
-      });
-    }
+    const { status } = await requireAdmin(ctx, token);
+    await ctx.db.patch(status._id, { selfDiagnoseEnabled: enabled });
     return { ok: true };
   },
 });
@@ -77,20 +62,13 @@ export const botRecordDiagnose = mutation({
     summary: v.optional(v.string()),
   },
   handler: async (ctx, { botKey, fingerprint, severity, summary }) => {
-    await requireBotKeyStrict(ctx, botKey);
-    const status = await getBotStatus(ctx);
-    if (!status) return { ok: false };
-    const clean = (s: string | undefined, max: number) =>
-      String(s ?? "")
-        .replace(/[\u0000-\u001F\u007F]/g, " ")
-        .trim()
-        .slice(0, max);
+    const status = await requireBotKeyStrict(ctx, botKey);
     await ctx.db.patch(status._id, {
       selfDiagnoseLastAt: Date.now(),
       selfDiagnoseRuns: (status.selfDiagnoseRuns ?? 0) + 1,
-      ...(fingerprint ? { selfDiagnoseLastFingerprint: clean(fingerprint, 120) } : {}),
+      ...(fingerprint ? { selfDiagnoseLastFingerprint: cleanControlChars(fingerprint, 120) } : {}),
       ...(severity ? { selfDiagnoseLastSeverity: severity } : {}),
-      ...(summary ? { selfDiagnoseLastSummary: clean(summary, 500) } : {}),
+      ...(summary ? { selfDiagnoseLastSummary: cleanControlChars(summary, 500) } : {}),
     });
     return { ok: true };
   },

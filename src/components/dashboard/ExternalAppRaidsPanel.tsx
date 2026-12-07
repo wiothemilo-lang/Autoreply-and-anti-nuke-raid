@@ -16,10 +16,9 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import type { ExternalAppRaidIncident, GuildData } from "../../lib/types";
 import { getSessionToken } from "../../lib/discord";
-import { cn, timeAgo } from "../../lib/utils";
+import { cn, formatDateTime, timeAgo } from "../../lib/utils";
 
-import { dateLocale, translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
+import { translate } from "../../lib/i18n";
 
 const ACTION_STYLE: Record<string, string> = {
   ban: "bg-danger/15 text-danger",
@@ -37,7 +36,7 @@ function actionLabel(action: string | null): string {
 
 function IncidentList({ guildId }: { guildId: string }) {
   const incidents = useQuery(api.antinuke.externalAppRaids, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId,
   }) as ExternalAppRaidIncident[] | null | undefined;
 
@@ -121,15 +120,7 @@ function IncidentList({ guildId }: { guildId: string }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs">
                 <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                <span className="font-medium">
-                  {new Date(s.createdAt).toLocaleString(dateLocale(), {
-                    day: "2-digit",
-                    month: "2-digit",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
+                <span className="font-medium">{formatDateTime(s.createdAt)}</span>
                 <span className="text-muted-foreground">({timeAgo(s.createdAt)})</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">

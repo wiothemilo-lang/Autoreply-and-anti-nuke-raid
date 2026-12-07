@@ -22,7 +22,6 @@ import { getSessionToken } from "../../lib/discord";
 import { explainPunishment, explainRiskFactor } from "../../lib/riskExplain";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 const PUNISH_OPTIONS = [
   { value: "kick", label: "Kick", icon: UserX, color: "text-foreground" },
@@ -96,7 +95,7 @@ function PunishmentReason({ join }: { join: AltJoinData }) {
 }
 
 export default function AltDetectionPanel({ data }: { data: GuildData }) {
-  const token = TOKEN();
+  const token = getSessionToken();
   const guildId = data.guild.discordId;
 
   const altConfig = useQuery(api.altDetection.getAltConfig, { token, guildId }) as

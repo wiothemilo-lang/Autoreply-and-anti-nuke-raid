@@ -5,12 +5,11 @@ import { toastConvexError } from "../../lib/toastError";
 import { api } from "../../../convex/_generated/api";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import { HEAT_DEFAULTS, HEAT_TIER_LABEL } from "../../lib/constants";
+import { HEAT_DEFAULTS, HEAT_TIER_LABEL, HEAT_TIER_STYLE } from "../../lib/constants";
 import type { GuildData, HeatState } from "../../lib/types";
 import { getSessionToken } from "../../lib/discord";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 /** Nhiệt độ hiệu dụng sau khi trừ decay theo thời gian. */
 export function effectiveHeat(heat: number, updatedAt: number, decayPerMin: number): number {
@@ -24,14 +23,6 @@ export function tierOf(heat: number, timeoutAt: number, kickAt: number, banAt: n
   if (heat >= timeoutAt) return "timeout";
   return "warn";
 }
-
-/* Tier nhiệt theo bảng đen trắng: mức càng nặng → nền càng đậm (contrast = thứ bậc). */
-const TIER_STYLE: Record<string, string> = {
-  warn: "bg-secondary text-secondary-foreground border border-border",
-  timeout: "bg-foreground/10 text-foreground border border-foreground/20",
-  kick: "bg-foreground/20 text-foreground border border-foreground/30",
-  ban: "bg-danger text-danger-foreground border border-danger",
-};
 
 function decayedStates(data: GuildData): HeatState[] {
   const decay = data.guild.heatDecayPerMin ?? HEAT_DEFAULTS.decayPerMin;
@@ -57,7 +48,7 @@ export function SafetyBar({ data }: { data: GuildData }) {
 
   async function resetAll() {
     try {
-      await resetHeat({ token: TOKEN(), guildId: data.guild.discordId });
+      await resetHeat({ token: getSessionToken(), guildId: data.guild.discordId });
       toast.success(translate("Đã xóa toàn bộ nhiệt độ vi phạm"));
     } catch (e) {
       toastConvexError(e, translate("Xóa thất bại"));
@@ -131,7 +122,7 @@ export function TopOffenders({ data, limit = 5 }: { data: GuildData; limit?: num
 
   async function resetUser(userId: string, username: string) {
     try {
-      await resetHeat({ token: TOKEN(), guildId: data.guild.discordId, userId });
+      await resetHeat({ token: getSessionToken(), guildId: data.guild.discordId, userId });
       toast.success(translate("Đã xóa nhiệt của {p0}", { p0: username || userId }));
     } catch (e) {
       toastConvexError(e, translate("Xóa thất bại"));
@@ -156,7 +147,7 @@ export function TopOffenders({ data, limit = 5 }: { data: GuildData; limit?: num
                   </Badge>
                 )}
                 <span className="font-mono text-sm font-semibold tabular-nums">{h.heat}/100</span>
-                <Badge className={TIER_STYLE[tier]}>{translate(HEAT_TIER_LABEL[tier])}</Badge>
+                <Badge className={HEAT_TIER_STYLE[tier]}>{translate(HEAT_TIER_LABEL[tier])}</Badge>
                 <button
                   onClick={() => resetUser(h.userId, h.username)}
                   className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-danger/10 hover:text-danger"
@@ -204,7 +195,7 @@ export function HeatTable({ data, limit = 20 }: { data: GuildData; limit?: numbe
 
   async function resetUser(userId: string, username: string) {
     try {
-      await resetHeat({ token: TOKEN(), guildId: g.discordId, userId });
+      await resetHeat({ token: getSessionToken(), guildId: g.discordId, userId });
       toast.success(translate("Đã xóa nhiệt của {p0}", { p0: username || userId }));
     } catch (e) {
       toastConvexError(e, translate("Xóa thất bại"));
@@ -236,7 +227,9 @@ export function HeatTable({ data, limit = 20 }: { data: GuildData; limit?: numbe
                         ⚠️ {h.warnStrikes}/{strikeLimit}
                       </Badge>
                     )}
-                    <Badge className={TIER_STYLE[tier]}>{translate(HEAT_TIER_LABEL[tier])}</Badge>
+                    <Badge className={HEAT_TIER_STYLE[tier]}>
+                      {translate(HEAT_TIER_LABEL[tier])}
+                    </Badge>
                     <button
                       onClick={() => resetUser(h.userId, h.username)}
                       className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-danger/10 hover:text-danger"

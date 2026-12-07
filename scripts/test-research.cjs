@@ -182,16 +182,21 @@ const research = require("../bot/src/research.js");
         aiStats: () => ({}),
       },
     };
+    const sendLogStub = async (guild, cfg, embed) => {
+      sent.push({ guildId: guild.id, embed });
+    };
+    const { broadcastLogEmbed: realBroadcast } = require(utilPath);
     require.cache[utilPath] = {
       id: utilPath,
       filename: utilPath,
       loaded: true,
       exports: {
+        ...(realUtil?.exports || {}),
         Colors: new Proxy({}, { get: () => 0x000000 }),
         logEmbed: (o) => o,
-        sendLog: async (guild, cfg, embed) => {
-          sent.push({ guildId: guild.id, embed });
-        },
+        sendLog: sendLogStub,
+        broadcastLogEmbed: (client, store, embed, opts = {}) =>
+          realBroadcast(client, store, embed, { ...opts, send: sendLogStub }),
       },
     };
 

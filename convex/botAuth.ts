@@ -71,13 +71,13 @@ export function computeBotKey(ownerSeed: string): string {
 export async function requireBotKeyStrict(
   ctx: QueryCtx | MutationCtx | ActionCtx,
   botKey: string | undefined,
-): Promise<Doc<"botStatus"> | null> {
+): Promise<Doc<"botStatus">> {
   const status =
     "db" in ctx
       ? await getBotStatus(ctx)
       : await ctx.runQuery(internal.hidden.getBotStatusInternal);
   const seed = status?.botKeySeed;
-  if (!seed) {
+  if (!status || !seed) {
     // Seed chưa được cấp phát — bot thật phải chạy bootstrap (botBootstrap.ts)
     // trước khi dùng các function bảo mật cao. Từ chối để không có cửa hậu.
     throw botKeyRejected(

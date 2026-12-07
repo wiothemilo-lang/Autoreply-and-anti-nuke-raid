@@ -27,7 +27,7 @@
  */
 
 const { PermissionFlagsBits, Colors } = require("discord.js");
-const { logEmbed, sendLog, formatDuration } = require("./util");
+const { logEmbed, sendLog, formatDuration, parseDurationMinutes } = require("./util");
 
 /** Trần thời lượng khoá: 30 ngày. Quá dài thì chủ server sai số, không phải chủ ý. */
 const MAX_MINUTES = 30 * 24 * 60;
@@ -48,17 +48,13 @@ function parseLockMinutes(raw) {
   if (raw === undefined || raw === null) return { ok: true, minutes: null };
   const text = String(raw).trim();
   if (!text) return { ok: true, minutes: null }; // ô trống = vô hạn
-  const m = /^(\d+)\s*([smhd]?)$/i.exec(text);
-  if (!m) return { ok: false, error: "Thời lượng phải kiểu 30m, 2h, 1d (để trống = khoá vô hạn)." };
-  const n = parseInt(m[1], 10);
-  if (!Number.isFinite(n) || n <= 0)
+  const parsed = parseDurationMinutes(text, MAX_MINUTES);
+  if (parsed.ok) return { ok: true, minutes: parsed.minutes };
+  if (parsed.reason === "positive")
     return { ok: false, error: "Thời lượng phải lớn hơn 0 (để trống = khoá vô hạn)." };
-  const unit = (m[2] || "m").toLowerCase();
-  const minutes =
-    unit === "s" ? Math.ceil(n / 60) : unit === "h" ? n * 60 : unit === "d" ? n * 1440 : n;
-  if (minutes > MAX_MINUTES)
+  if (parsed.reason === "max")
     return { ok: false, error: `Tối đa ${MAX_MINUTES / 1440} ngày cho một lần khoá.` };
-  return { ok: true, minutes: Math.max(1, minutes) };
+  return { ok: false, error: "Thời lượng phải kiểu 30m, 2h, 1d (để trống = khoá vô hạn)." };
 }
 
 /** Diễn giải thời lượng cho người đọc. `null` → "vô hạn". */

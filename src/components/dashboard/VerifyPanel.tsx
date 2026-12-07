@@ -18,16 +18,15 @@ import { Switch } from "../ui/switch";
 import { Label } from "../ui/label";
 import { Badge } from "../ui/badge";
 import type { GuildData } from "../../lib/types";
-import { getSessionToken } from "../../lib/discord";
+import { filterTextChannels, getSessionToken } from "../../lib/discord";
 
 import { dateLocale, translate } from "../../lib/i18n";
 import VerifyWebCard from "./VerifyWebCard";
-const TOKEN = () => getSessionToken();
 
 export default function VerifyPanel({ data }: { data: GuildData }) {
   const updateSettings = useMutation(api.guilds.updateSettings);
   const g = data.guild;
-  const channels = data.channels.filter((c) => c.type === 0 || c.type === 5);
+  const channels = filterTextChannels(data.channels);
   const roles = data.roles;
 
   // Local state for debounced text inputs
@@ -65,7 +64,7 @@ export default function VerifyPanel({ data }: { data: GuildData }) {
   const sendPatch = useCallback(
     async (patch: Record<string, unknown>) => {
       try {
-        await updateSettings({ token: TOKEN(), guildId: g.discordId, ...patch });
+        await updateSettings({ token: getSessionToken(), guildId: g.discordId, ...patch });
       } catch (e: unknown) {
         toastConvexError(e, translate("Lưu thất bại"));
       }
@@ -103,7 +102,7 @@ export default function VerifyPanel({ data }: { data: GuildData }) {
 
   async function patch(p: Record<string, unknown>, msg?: string): Promise<boolean> {
     try {
-      await updateSettings({ token: TOKEN(), guildId: g.discordId, ...p });
+      await updateSettings({ token: getSessionToken(), guildId: g.discordId, ...p });
       if (msg) toast.success(msg);
       return true;
     } catch (e: unknown) {

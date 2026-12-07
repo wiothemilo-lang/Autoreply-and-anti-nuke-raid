@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { HEAT_DEFAULTS, HEAT_TIER_LABEL } from "../lib/constants";
+import { HEAT_DEFAULTS, HEAT_TIER_LABEL, HEAT_TIER_STYLE } from "../lib/constants";
 import { effectiveHeat, tierOf } from "../components/dashboard/HeatBar";
 import { discordGuildIconUrl, getSessionToken } from "../lib/discord";
 import { usePageVisible } from "../lib/usePageVisible";
@@ -145,14 +145,6 @@ function StatTile({
     </div>
   );
 }
-
-/* Tier nhiệt theo bảng đen trắng: mức càng nặng → nền càng đậm. */
-const TIER_STYLE: Record<string, string> = {
-  warn: "bg-secondary text-secondary-foreground border border-border",
-  timeout: "bg-foreground/10 text-foreground border border-foreground/20",
-  kick: "bg-foreground/20 text-foreground border border-foreground/30",
-  ban: "bg-danger text-danger-foreground border border-danger",
-};
 
 /* Hạng hiển thị kiểu typographic (không emoji màu) — đồng bộ bảng đen trắng. */
 const MEDAL = ["1", "2", "3"];
@@ -473,7 +465,7 @@ export default function StatsPage() {
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="truncate font-medium">{r.username}</p>
-                              <Badge variant="outline" className={TIER_STYLE[tier]}>
+                              <Badge variant="outline" className={HEAT_TIER_STYLE[tier]}>
                                 {translate(HEAT_TIER_LABEL[tier] ?? tier)}
                               </Badge>
                               {(r.warnStrikes ?? 0) > 0 && (

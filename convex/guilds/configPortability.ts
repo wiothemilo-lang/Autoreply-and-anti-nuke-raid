@@ -11,7 +11,7 @@
 import { v } from "convex/values";
 import type { ObjectType } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { getUserByToken, canManageGuild } from "../auth";
+import { requireManagedGuild } from "../auth";
 import { buildGuildConfigExport, sanitizeImportedConfig } from "../guildConfig";
 import { assertWithinLimit } from "../limits";
 import { reconcileGreetingImages } from "./greetingImages";
@@ -29,12 +29,7 @@ export async function exportGuildConfigHandler(
   ctx: QueryCtx,
   { token, guildId }: ExportGuildConfigArgs,
 ) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
+  const { guild } = await requireManagedGuild(ctx, token, guildId);
   return buildGuildConfigExport(guild);
 }
 
@@ -60,12 +55,7 @@ export async function importGuildConfigHandler(
   ctx: MutationCtx,
   { token, guildId, config }: ImportGuildConfigArgs,
 ) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
+  const { guild } = await requireManagedGuild(ctx, token, guildId);
 
   const result = sanitizeImportedConfig(config, guild);
   // Trần cứng PHẢI chặn Ở ĐÂY như mọi tầng ghi khác — file cấu hình là lối

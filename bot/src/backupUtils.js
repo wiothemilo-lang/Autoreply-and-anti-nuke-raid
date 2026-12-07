@@ -123,6 +123,44 @@ function decryptBackup(data, secret) {
 
 // ─── Combined Operations ─────────────────────────────────────────────────────
 
+/** Giải nén + giải mã nghiêm ngặt (có trần MAX_DECOMPRESSED_BYTES), trả `{ text, error }`. */
+function unpackBackupStrict(backupJson) {
+  if (typeof backupJson !== "string" || backupJson.length === 0) {
+    return { text: null, error: "backupJson rỗng" };
+  }
+  let data = backupJson;
+  if (data.startsWith("z:")) {
+    try {
+      data = zlib
+        .inflateSync(Buffer.from(data.slice(2), "base64"), {
+          maxOutputLength: MAX_DECOMPRESSED_BYTES,
+        })
+        .toString("utf8");
+    } catch {
+      return { text: null, error: "zlib bung lỗi (bản nén hỏng)" };
+    }
+  }
+  if (data.startsWith("e:")) {
+    const key = getEncryptionKey();
+    if (!key) return { text: null, error: "bản mã hóa nhưng VPS thiếu BACKUP_ENCRYPT_KEY" };
+    try {
+      const raw = Buffer.from(data.slice(2), "base64");
+      const iv = raw.subarray(0, 12);
+      const tag = raw.subarray(12, 28);
+      const decipher = crypto.createDecipheriv(
+        "aes-256-gcm",
+        crypto.createHash("sha256").update(key).digest(),
+        iv,
+      );
+      decipher.setAuthTag(tag);
+      data = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+    } catch {
+      return { text: null, error: "giải mã AES thất bại (key khác hoặc dữ liệu hỏng)" };
+    }
+  }
+  return { text: data, error: null };
+}
+
 /** Read encryption key from environment. Set BACKUP_ENCRYPT_KEY in .env to enable. */
 function getEncryptionKey() {
   return process.env.BACKUP_ENCRYPT_KEY || null;
@@ -230,6 +268,7 @@ module.exports = {
   decryptBackup,
   getEncryptionKey,
   packBackupJson,
+  unpackBackupStrict,
   compressAndEncryptBackup,
   decompressAndDecryptBackup,
   countMessages,

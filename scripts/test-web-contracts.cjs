@@ -3192,7 +3192,7 @@ check(
   /export function ModuleNumber\(/.test(batch4ModuleCardSrc) &&
     /max !== undefined && n > max/.test(batch4ModuleCardSrc) &&
     ["AntiNukePanel", "AutoModPanel", "JoinGatePanel"].every((name) =>
-      /import ModuleCard, \{ ModuleNumber \}|import \{ ModuleNumber \}/.test(
+      /import (?:ModuleCard, )?\{[^}]*\bModuleNumber\b[^}]*\}/.test(
         files.get(`components/dashboard/${name}.tsx`) ?? "",
       ),
     ) &&

@@ -379,7 +379,6 @@ function __resetForTest() {
 }
 
 module.exports = {
-  registry,
   count,
   observeDuration,
   timeAsync,

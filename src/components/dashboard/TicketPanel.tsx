@@ -23,13 +23,11 @@ import { Textarea } from "../ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import type { GuildData, TicketRow } from "../../lib/types";
-import { getSessionToken } from "../../lib/discord";
+import { filterAssignableRoles, filterTextChannels, getSessionToken } from "../../lib/discord";
 import { dateLocale, translate } from "../../lib/i18n";
 import { useDraft, clampNumber, parseNumberInput } from "../../lib/useDraft";
 import PanelErrorBoundary from "../PanelErrorBoundary";
 import TicketKindsCard from "./TicketKindsCard";
-
-const TOKEN = () => getSessionToken();
 
 /** Loại ticket — nhãn đi qua translate() nên không hardcode ở JSX. */
 const KIND_LABEL: Record<string, string> = {
@@ -91,7 +89,7 @@ export default function TicketPanel({ data }: { data: GuildData }) {
   // có tới 200 tin, tải cả danh sách sẽ nhét vào RAM dashboard.
   const [transcriptOf, setTranscriptOf] = useState<TicketRow | null>(null);
   const tickets = useQuery(api.tickets.listTickets, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: g.discordId,
     status: tab,
   });
@@ -99,7 +97,7 @@ export default function TicketPanel({ data }: { data: GuildData }) {
   // `tickets` chỉ chứa đúng tab đang xem, nên đổi sang tab "Đã đóng" sẽ ra 0
   // ticket đang mở dù server đang có (đã từng hiện sai như vậy).
   const summary = useQuery(api.tickets.ticketSummary, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: g.discordId,
   });
   // Số liệu SLA — cửa sổ do người dùng chọn (7/30 ngày). Query riêng chứ
@@ -107,7 +105,7 @@ export default function TicketPanel({ data }: { data: GuildData }) {
   // cắt còn LIST_LIMIT bản ghi → mọi trung bình tính từ đó là bịa.
   const [statsDays, setStatsDays] = useState(30);
   const stats = useQuery(api.tickets.ticketStats, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: g.discordId,
     days: statsDays,
   });
@@ -117,8 +115,8 @@ export default function TicketPanel({ data }: { data: GuildData }) {
   // Kênh CÔNG KHAI dán panel "Mở ticket" — loại 0 (text) và 5 (announcement).
   // Chọn nhầm danh mục (type 4) là cách quen thuộc nhất khiến bot dán panel
   // hỏng, nên danh mục không bao giờ xuất hiện trong danh sách này.
-  const panelChannels = data.channels.filter((c) => c.type === 0 || c.type === 5);
-  const staffRoles = data.roles.filter((r) => r.name !== "@everyone");
+  const panelChannels = filterTextChannels(data.channels);
+  const staffRoles = filterAssignableRoles(data.roles);
   const modRoleNames = g.modRoles
     .map((id) => data.roles.find((r) => r.roleId === id)?.name)
     .filter(Boolean)
@@ -130,7 +128,7 @@ export default function TicketPanel({ data }: { data: GuildData }) {
 
   async function patch(p: Record<string, unknown>, msg?: string): Promise<boolean> {
     try {
-      await updateSettings({ token: TOKEN(), guildId: g.discordId, ...p });
+      await updateSettings({ token: getSessionToken(), guildId: g.discordId, ...p });
       if (msg) toast.success(msg);
       return true;
     } catch (e) {
@@ -975,7 +973,7 @@ export default function TicketPanel({ data }: { data: GuildData }) {
                   onClose={async (row) => {
                     try {
                       await closeTicket({
-                        token: TOKEN(),
+                        token: getSessionToken(),
                         guildId: g.discordId,
                         ticketId: row.id as never,
                         // Ghi chú "khi đóng ticket" đã cấu hình ở trên — dùng làm
@@ -1159,7 +1157,7 @@ function TranscriptDialog({
 function TranscriptBody({ ticket, guildId }: { ticket: TicketRow; guildId: string }) {
   const runTranscript = useAction(api.tickets.ticketTranscript);
   const runLink = useQuery(api.tickets.ticketTranscriptUrl, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId,
     ticketId: ticket.id,
   });
@@ -1167,7 +1165,7 @@ function TranscriptBody({ ticket, guildId }: { ticket: TicketRow; guildId: strin
   useEffect(() => {
     const alive = { current: true };
     setTranscript(undefined);
-    runTranscript({ token: TOKEN(), guildId, ticketId: ticket.id })
+    runTranscript({ token: getSessionToken(), guildId, ticketId: ticket.id })
       .then((r) => {
         if (alive.current) setTranscript(r);
       })

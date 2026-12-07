@@ -21,7 +21,7 @@
 
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { canManageGuild, getUserByToken } from "./auth";
+import { requireManagedGuild } from "./auth";
 
 /** Trần số loại mỗi server (Discord tối đa 5 nút/hàng; 10 loại = 2 hàng). */
 export const MAX_KINDS = 10;
@@ -197,15 +197,7 @@ export async function loadTicketKinds(ctx: QueryCtx, guildId: string, includeDis
 }
 
 async function assertManage(ctx: QueryCtx, token: string, guildId: string) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!user || !guild || !canManageGuild(user, guild)) {
-    throw new Error("Không có quyền quản lý server này");
-  }
-  return guild;
+  return (await requireManagedGuild(ctx, token, guildId)).guild;
 }
 
 /** Danh sách loại cho dashboard (kèm cả loại đang tắt, để sửa được). */

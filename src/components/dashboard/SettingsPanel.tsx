@@ -33,10 +33,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
 import { DEFAULT_THEME, SERVER_THEMES } from "../../lib/constants";
 import type { GuildData } from "../../lib/types";
-import { getSessionToken } from "../../lib/discord";
+import { filterTextChannels, getSessionToken } from "../../lib/discord";
+import { downloadTextFile } from "../../lib/utils";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 const DEFAULT_WEBHOOK_EVENT_TYPES = ["antinuke", "mod", "join", "leave", "general"];
 const WEBHOOK_EVENT_TYPES = [...DEFAULT_WEBHOOK_EVENT_TYPES, "all"];
 
@@ -121,7 +121,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
 
   // Webhook config
   const webhookData = useQuery(api.webhooks.getGuildWebhooks, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: data.guild.discordId,
   });
   const updateDefaultWebhook = useMutation(api.webhooks.updateDefaultWebhook);
@@ -142,7 +142,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
     setWebhookTemplate(current.contentTemplate ?? "");
   }, [webhookData]);
 
-  const textChannels = data.channels.filter((c) => c.type === 0 || c.type === 5);
+  const textChannels = filterTextChannels(data.channels);
   const roleOptions = data.roles
     .filter((r) => r.name !== "@everyone")
     .map((r) => ({ value: r.roleId, label: r.name }));
@@ -150,7 +150,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
   async function toggleDailyReport(v: boolean): Promise<boolean> {
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         dailyReportEnabled: v,
       });
@@ -167,7 +167,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
   async function toggleEmergencyAlert(v: boolean): Promise<boolean> {
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         emergencyAlertEnabled: v,
       });
@@ -183,7 +183,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
   async function saveReportPolicy() {
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         reportMinIntervalMin,
         reportMinEvents,
@@ -197,7 +197,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
   async function togglePingEveryone(v: boolean): Promise<boolean> {
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         logPingEveryone: v,
       });
@@ -232,7 +232,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
     setSaving(true);
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         prefix,
         // "" (chuỗi rỗng) để XÓA kênh đã đặt; undefined = không đổi.
@@ -258,19 +258,16 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
     setConfigBusy(true);
     try {
       const payload = await convex.query(api.guilds.exportGuildConfig, {
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
       });
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
       // Tên server Discord có thể chứa emoji và dấu cách → chỉ giữ chữ/số/dấu
       // gạch nối, \p{L} giữ được cả tiếng Việt có dấu.
       const safeName = payload.guild.name.replace(/[^\p{L}\p{N}-]+/gu, "-");
-      a.download = `protogon-${safeName}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadTextFile(`protogon-${safeName}.json`, JSON.stringify(payload, null, 2), {
+        mime: "application/json",
+        bom: false,
+      });
       toast.success(translate("Đã tải cấu hình về máy"));
     } catch (e) {
       toastConvexError(e, translate("Nạp thất bại"));
@@ -290,7 +287,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
           ? (parsed as { config: Record<string, unknown> }).config
           : parsed;
       const r = await importGuildConfig({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         config: config as Record<string, unknown>,
       });
@@ -648,7 +645,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
                             ? parseInt(webhookColor.replace("#", ""), 16)
                             : null;
                           await updateDefaultWebhook({
-                            token: TOKEN(),
+                            token: getSessionToken(),
                             guildId: data.guild.discordId,
                             eventTypes: webhookEventTypes,
                             color: parsedColor,
@@ -781,7 +778,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
                       setHiddenSaving(true);
                       try {
                         await setHiddenPassword({
-                          token: TOKEN(),
+                          token: getSessionToken(),
                           guildId: data.guild.discordId,
                           password: hiddenPassword,
                         });
@@ -805,7 +802,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
                         setHiddenSaving(true);
                         try {
                           await setHiddenPassword({
-                            token: TOKEN(),
+                            token: getSessionToken(),
                             guildId: data.guild.discordId,
                             password: "",
                           });
@@ -882,7 +879,7 @@ export default function SettingsPanel({ data }: { data: GuildData }) {
                     setThemeSaving(true);
                     try {
                       await updateSettings({
-                        token: TOKEN(),
+                        token: getSessionToken(),
                         guildId: data.guild.discordId,
                         theme,
                       });

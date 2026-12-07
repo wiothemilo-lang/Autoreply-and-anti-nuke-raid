@@ -1,5 +1,22 @@
 const { ChannelType } = require("discord.js");
 const { BOT_VERSION } = require("../version");
+const { isSnowflake } = require("../util");
+
+/** Lấy thông tin chủ sở hữu bot từ Discord application (dùng chung cho index.js & syncAll). */
+async function fetchBotOwnerInfo(client) {
+  const app = await client.application.fetch();
+  const owner = app?.owner;
+  const ownerId = owner?.ownerId || (isSnowflake(owner?.id) ? owner.id : null);
+  if (!ownerId) return null;
+  let ownerName;
+  let ownerAvatarUrl;
+  const ownerUser = await client.users.fetch(ownerId).catch(() => null);
+  if (ownerUser) {
+    ownerName = ownerUser.username;
+    ownerAvatarUrl = ownerUser.displayAvatarURL({ size: 256, extension: "png" });
+  }
+  return { ownerId, ownerName, ownerAvatarUrl };
+}
 
 const SYNC_CHANNEL_TYPES = [
   ChannelType.GuildText,
@@ -126,15 +143,10 @@ async function syncAll(client, store) {
   let ownerName;
   let ownerAvatarUrl;
   try {
-    const app = await client.application.fetch();
-    const owner = app?.owner;
-    const ownerId = owner?.ownerId || (/^\d{15,20}$/.test(owner?.id || "") ? owner.id : null);
-    if (ownerId) {
-      const ownerUser = await client.users.fetch(ownerId).catch(() => null);
-      if (ownerUser) {
-        ownerName = ownerUser.username;
-        ownerAvatarUrl = ownerUser.displayAvatarURL({ size: 256, extension: "png" });
-      }
+    const info = await fetchBotOwnerInfo(client);
+    if (info) {
+      ownerName = info.ownerName;
+      ownerAvatarUrl = info.ownerAvatarUrl;
     }
   } catch (e) {
     console.error("[owner:sync]", e.message);
@@ -184,7 +196,7 @@ async function syncAll(client, store) {
   return { count, trustedFullList };
 }
 
-module.exports = { syncAll, syncOne, markGone, ensureModules, isSyncHealthy };
+module.exports = { syncAll, syncOne, markGone, ensureModules, isSyncHealthy, fetchBotOwnerInfo };
 
 /** Upsert nhanh 1 guild vừa mời bot — sync NGAY tên/icon/thành viên + channels + roles.
  *  Previously only synced basic info, causing empty dropdowns on web dashboard

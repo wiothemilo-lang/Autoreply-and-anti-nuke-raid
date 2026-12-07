@@ -143,11 +143,6 @@ function sweep() {
   }
 }
 
-/** Số mục đang theo dõi (chẩn đoán). */
-function size() {
-  return timeouts.size;
-}
-
 /**
  * Gắn listener (gọi 1 lần từ index.js):
  *  - guildMemberUpdate: đường PHỤ — timeout mới/gia hạn → track (có timer riêng);
@@ -190,4 +185,4 @@ function attach(client, store) {
   setInterval(() => sweep(), 60_000);
 }
 
-module.exports = { track, forget, sweep, size, attach };
+module.exports = { track, forget, attach };

@@ -1,6 +1,6 @@
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { requireManagedGuild } from "./auth";
 import { ANTI_NUKE_MODULES } from "./modules";
 
 /**
@@ -140,13 +140,7 @@ export const applyPreset = mutation({
     preset: v.union(v.literal("small"), v.literal("community"), v.literal("highrisk")),
   },
   handler: async (ctx, { token, guildId, preset }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild))
-      throw new Error("Không có quyền quản lý server này");
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
 
     const def = SECURITY_PRESETS[preset];
     const now = Date.now();

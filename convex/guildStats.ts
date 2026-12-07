@@ -16,7 +16,7 @@
 import { query, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getManagedGuild } from "./auth";
 // Regex bóc ký hiệu: dùng CHUNG với web (src/lib/riskExplain.ts) để hai nơi
 // không lệch nhau. Lưu ý `\ufe0f?` bắt buộc — `⚠️` là 2 codepoint, thiếu nó
 // thì mọi tín hiệu yếu thành 2 mã khác nhau và thống kê đếm sai.
@@ -248,13 +248,9 @@ export function weeklyWithDailyTotals(
 export const todaySummary = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    if (!user) return null;
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return null;
+    const { guild } = managed;
 
     const now = Date.now();
     const dayStart = startOfDayVietnam(now);

@@ -10,21 +10,14 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
-import {
-  moduleMeta,
-  DEFAULT_MODULE_ACTIONS,
-  MODERATION_GROUPS,
-  MODERATION_MODULES,
-  WARN_STRIKE_DEFAULTS,
-} from "../../lib/constants";
-import ModuleCard, { ModuleNumber } from "./ModuleCard";
+import { MODERATION_GROUPS, MODERATION_MODULES, WARN_STRIKE_DEFAULTS } from "../../lib/constants";
+import ModuleCard, { ModuleNumber, resolveModuleConfig } from "./ModuleCard";
 import { HeatTable, SafetyBar } from "./HeatBar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import type { GuildData, ModuleConfig } from "../../lib/types";
 import { getSessionToken } from "../../lib/discord";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 export default function AutoModPanel({ data }: { data: GuildData }) {
   const updateModule = useMutation(api.antinuke.updateModule);
@@ -48,23 +41,7 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
   });
   const [badWordInput, setBadWordInput] = useState("");
 
-  function configFor(module: string): ModuleConfig {
-    const found = data.modules.find((m) => m.module === module);
-    const meta = moduleMeta(module);
-    return (
-      found ?? {
-        module,
-        enabled: true,
-        threshold: meta.defaultThreshold,
-        windowSeconds: meta.defaultWindowSeconds,
-        punish: meta.defaultPunish,
-        actions: DEFAULT_MODULE_ACTIONS[module] ?? [meta.defaultPunish],
-        timeoutSeconds: 300,
-        whitelistRoles: [],
-        heat: meta.defaultHeat,
-      }
-    );
-  }
+  const configFor = (module: string) => resolveModuleConfig(data.modules, module);
 
   async function patchModule(
     module: string,
@@ -72,7 +49,12 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
     successMsg?: string,
   ): Promise<boolean> {
     try {
-      await updateModule({ token: TOKEN(), guildId: data.guild.discordId, module, ...patch });
+      await updateModule({
+        token: getSessionToken(),
+        guildId: data.guild.discordId,
+        module,
+        ...patch,
+      });
       if (successMsg) toast.success(successMsg);
       return true;
     } catch (e) {
@@ -84,7 +66,7 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
   /** Cổng RIÊNG của tab Auto-mod: tắt chống nuke không tắt bộ lọc nội dung nữa. */
   async function toggleAutomod(enabled: boolean): Promise<boolean> {
     try {
-      await setAutomod({ token: TOKEN(), guildId: data.guild.discordId, enabled });
+      await setAutomod({ token: getSessionToken(), guildId: data.guild.discordId, enabled });
       toast.success(
         enabled
           ? translate("Đã bật toàn bộ auto-mod nội dung")
@@ -108,7 +90,7 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
     heatRepeatWindowMin?: number;
   }): Promise<boolean> {
     try {
-      await updateSettings({ token: TOKEN(), guildId: data.guild.discordId, ...patch });
+      await updateSettings({ token: getSessionToken(), guildId: data.guild.discordId, ...patch });
       toast.success(translate("Đã lưu cài đặt hệ thống nhiệt độ"));
       return true;
     } catch (e) {
@@ -147,7 +129,7 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
     };
     setStrikes(next);
     try {
-      await updateSettings({ token: TOKEN(), guildId: data.guild.discordId, ...patch });
+      await updateSettings({ token: getSessionToken(), guildId: data.guild.discordId, ...patch });
       toast.success(translate("Đã lưu cài đặt warn tích lũy"));
     } catch (e) {
       setStrikes(prev);
@@ -189,7 +171,7 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
     if (current.length >= 100) return toast.error(translate("Danh sách tối đa 100 từ"));
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         badWords: [...current, word],
       });
@@ -203,7 +185,7 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
   async function removeBadWord(word: string) {
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         badWords: (data.guild.badWords || []).filter((w) => w !== word),
       });
@@ -218,7 +200,12 @@ export default function AutoModPanel({ data }: { data: GuildData }) {
     try {
       await Promise.all(
         modules.map((m) =>
-          updateModule({ token: TOKEN(), guildId: data.guild.discordId, module: m, enabled }),
+          updateModule({
+            token: getSessionToken(),
+            guildId: data.guild.discordId,
+            module: m,
+            enabled,
+          }),
         ),
       );
       toast.success(

@@ -1,5 +1,5 @@
 const { EmbedBuilder, Colors } = require("discord.js");
-const { sendModLog } = require("./util");
+const { sendModLog, formatShortTimestamp } = require("./util");
 const { escapeMentions } = require("./ticketCore");
 const { logT, logLabel } = require("./logI18n");
 
@@ -38,13 +38,7 @@ const CASE_LABEL = {
 
 /** Format thời gian kiểu Carl-bot: "00:49 2/8/26". */
 function fmtTimestamp(ts = Date.now()) {
-  const d = new Date(ts);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  const day = d.getDate();
-  const month = d.getMonth() + 1;
-  const year = String(d.getFullYear()).slice(2);
-  return `${hh}:${mm} ${day}/${month}/${year}`;
+  return formatShortTimestamp(ts);
 }
 
 /**

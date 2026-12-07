@@ -167,7 +167,7 @@ for (const file of [
   "src/components/dashboard/AutoModPanel.tsx",
   "src/pages/GuildHistory.tsx",
 ]) {
-  check(`${file} dùng moduleMeta`, /moduleMeta\(/.test(read(file)));
+  check(`${file} dùng moduleMeta`, /(?:moduleMeta|resolveModuleConfig)\(/.test(read(file)));
 }
 
 console.log("Nguồn: các lỗi im lặng còn lại");

@@ -1,7 +1,8 @@
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { v, type ObjectType } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getUserByToken, canManageGuild, getManagedGuild, requireManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
+import { getBotStatus } from "./hidden";
 import { reassembleBackupJsonForRead } from "./backupChunks";
 import { findBackupByRestoreKey, normalizeRestoreKey } from "./backupKeys";
 import { claimIsActive } from "./bot_writes/shared";
@@ -184,14 +185,7 @@ export const requestBackup = mutation({
     includeMessages: v.optional(v.boolean()),
   },
   handler: async (ctx, { token, guildId, pushToGithub, includeMessages }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     if (!guild.botInGuild) throw new Error("Bot chưa có trong server này");
     if (isAnyClaimActive(guild)) {
       throw new Error(
@@ -350,14 +344,7 @@ export const requestRestore = mutation({
     restoreKey: v.optional(v.string()),
   },
   handler: async (ctx, { token, guildId, backupId, restoreKey }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { user, guild } = await requireManagedGuild(ctx, token, guildId);
     if (!guild.botInGuild) throw new Error("Bot chưa có trong server này");
     if (isAnyClaimActive(guild)) {
       throw new Error(
@@ -404,14 +391,7 @@ export const requestRestorePlan = mutation({
     restoreKey: v.optional(v.string()),
   },
   handler: async (ctx, { token, guildId, backupId, restoreKey }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { user, guild } = await requireManagedGuild(ctx, token, guildId);
     if (!guild.botInGuild) throw new Error("Bot chưa có trong server này");
     if (isAnyClaimActive(guild)) {
       throw new Error(
@@ -451,12 +431,9 @@ export const requestRestorePlan = mutation({
 export const restorePlanStatus = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return null;
+    const { guild } = managed;
     return {
       requested: !!guild.restorePlanRequested,
       backupId: guild.restorePlanBackupId ?? null,
@@ -476,14 +453,7 @@ export const restorePlanStatus = query({
 export const generateImportUploadUrl = mutation({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     if (!guild.botInGuild)
       throw new Error(
         "Bot chưa có trong server này — hãy mời bot vào trước khi tải file khôi phục",
@@ -509,14 +479,7 @@ async function requestImportRestoreHandler(
   { token, guildId, fileName, storageId }: ObjectType<typeof requestImportRestoreArgs>,
   owned = false,
 ) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) {
-    throw new Error("Không có quyền quản lý server này");
-  }
+  const { guild } = await requireManagedGuild(ctx, token, guildId);
   if (!guild.botInGuild) throw new Error("Bot chưa có trong server này");
   if (claimIsActive(guild.restoreClaimedAt, guild.restoreLeaseUntil)) {
     throw new Error("Bot đang xử lý yêu cầu khôi phục trước; hãy đợi hoàn tất rồi thử lại");
@@ -576,19 +539,13 @@ export const requestOwnedImportRestore = internalMutation({
 export const importStatus = query({
   args: { token: v.string(), guildId: v.string(), refresh: v.optional(v.number()) },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return null;
+    const { guild } = managed;
     // Trạng thái bot (nhịp sync 180s — xem convex/heartbeat.ts) để web tự chẩn đoán:
     // bot offline / bản cũ không xử lý được import là 2 lý do phổ biến nhất khi
     // "không có gì xảy ra".
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     const botOnline =
       !!status?.online && Date.now() - (status.lastHeartbeat ?? 0) < BOT_ONLINE_WINDOW_MS;
     return {
@@ -623,14 +580,7 @@ export const importStatus = query({
 export const setAutoBackup = mutation({
   args: { token: v.string(), guildId: v.string(), days: v.number() },
   handler: async (ctx, { token, guildId, days }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     if (!guild.botInGuild) throw new Error("Bot chưa có trong server này");
     if (!Number.isFinite(days)) throw new Error("Số ngày tự động backup không hợp lệ");
     const next = days <= 0 ? 0 : Math.max(2, Math.min(30, Math.floor(days)));
@@ -680,14 +630,7 @@ export const setRestoreOptions = mutation({
       restoreClearChannels,
     },
   ) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     if (!guild.botInGuild) throw new Error("Bot chưa có trong server này");
     // restoreCore đọc 4 cờ này từ config của bot → phải báo cho bot biết cấu hình
     // vừa đổi, nếu không tùy chỉnh khôi phục phải chờ hết TTL cache mới có tác dụng.
@@ -729,14 +672,7 @@ export const setRetention = mutation({
     keepDays: v.number(),
   },
   handler: async (ctx, { token, guildId, keepCount, keepDays }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     if (!Number.isFinite(keepCount) || !Number.isFinite(keepDays)) {
       throw new Error("Giá trị lưu trữ backup không hợp lệ");
     }

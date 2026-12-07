@@ -45,19 +45,41 @@ export const PERM_MANAGE_GUILD = 0x20;
  * Server tại lần đăng nhập / làm mới gần nhất. guild.managers giữ lại để hiển thị
  * và tương thích dữ liệu cũ, nhưng không cấp quyền vì có thể đã stale.
  */
-export function guildAccessibleBy(
+export function canManageGuild(
   user: { discordId: string; manageableGuildIds?: string[] } | null,
-  guild: { discordId?: string; managers?: string[] } | null | undefined,
+  guild: { managers?: string[]; discordId?: string } | null | undefined,
 ) {
   if (!user || !guild) return false;
   return (user.manageableGuildIds ?? []).includes(guild.discordId ?? "");
 }
 
-export function canManageGuild(
-  user: { discordId: string; manageableGuildIds?: string[] } | null,
-  guild: { managers: string[]; discordId?: string } | null | undefined,
+/** Tra nhanh guild theo Discord snowflake ID qua index `by_discordId`. */
+export async function findGuildByDiscordId(ctx: QueryCtx | MutationCtx, guildId: string) {
+  return await ctx.db
+    .query("guilds")
+    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
+    .first();
+}
+
+/** Trả `{ user, guild }` nếu phiên hợp lệ và user có quyền quản lý guild, ngược lại `null`. */
+export async function getManagedGuild(ctx: QueryCtx | MutationCtx, token: string, guildId: string) {
+  const user = await getUserByToken(ctx, token);
+  if (!user) return null;
+  const guild = await findGuildByDiscordId(ctx, guildId);
+  if (!guild || !canManageGuild(user, guild)) return null;
+  return { user, guild };
+}
+
+/** Bắt buộc user có quyền quản lý guild; thiếu phiên hoặc thiếu quyền sẽ ném lỗi. */
+export async function requireManagedGuild(
+  ctx: QueryCtx | MutationCtx,
+  token: string,
+  guildId: string,
+  errMsg = "Không có quyền quản lý server này",
 ) {
-  return guildAccessibleBy(user, guild);
+  const res = await getManagedGuild(ctx, token, guildId);
+  if (!res) throw new Error(errMsg);
+  return res;
 }
 
 /**

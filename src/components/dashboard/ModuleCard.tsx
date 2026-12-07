@@ -38,6 +38,7 @@ import { cn } from "../../lib/utils";
 import {
   ACTION_LABEL,
   ACTION_STRENGTH,
+  DEFAULT_MODULE_ACTIONS,
   moduleMeta,
   MEMBER_PUNISH_OPTIONS,
   MESSAGE_CLEAN_OPTIONS,
@@ -139,6 +140,28 @@ export function ModuleNumber({
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
       }}
     />
+  );
+}
+
+/** Lấy cấu hình hiện tại của một module hoặc trả bộ mặc định nếu server chưa ghi. */
+export function resolveModuleConfig(
+  modules: readonly ModuleConfig[],
+  module: string,
+): ModuleConfig {
+  const found = modules.find((m) => m.module === module);
+  const meta = moduleMeta(module);
+  return (
+    found ?? {
+      module,
+      enabled: true,
+      threshold: meta.defaultThreshold,
+      windowSeconds: meta.defaultWindowSeconds,
+      punish: meta.defaultPunish,
+      actions: DEFAULT_MODULE_ACTIONS[module] ?? [meta.defaultPunish],
+      timeoutSeconds: 300,
+      whitelistRoles: [],
+      heat: meta.defaultHeat,
+    }
   );
 }
 

@@ -18,17 +18,19 @@
  */
 
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
-import { canManageGuild, getUserByToken } from "./auth";
+import { findGuildByDiscordId, getManagedGuild, requireManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
+import { clampInt } from "./limits";
 import {
   MIN_VERIFY_DWELL_MS,
   VERIFY_CONSENT_VERSION,
   VERIFY_SESSION_TTL_MS,
   generateVerifyToken,
   hashVerifyToken,
+  isHex64,
 } from "./verifyCrypto";
 import { decideVerify, type VerifyLink, type VpnMode, type AltPunish } from "./verifyPolicy";
 import { isIpCollectionEnabled, IP_COLLECTION_LOCK_REASON } from "./ipCollectionLock";
@@ -72,11 +74,6 @@ const SIGNAL_LABEL: Record<SignalKind, string> = {
   userAgent: "ua_match",
 };
 
-/** Chuẩn hoá đầu vào hex 64 — chặn rác chèn vào index trước khi tốn read. */
-function isHex64(value: unknown): value is string {
-  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
-}
-
 /** So khớp hash trong whitelist mà không lộ thời gian (constant-time-ish). */
 function hashInList(list: string[] | undefined, hash: string | undefined): boolean {
   if (!list?.length || !hash) return false;
@@ -88,13 +85,6 @@ function hashInList(list: string[] | undefined, hash: string | undefined): boole
     if (diff === 0) hit = 1;
   }
   return hit === 1;
-}
-
-async function guildByDiscordId(ctx: QueryCtx | MutationCtx, guildId: string) {
-  return await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
 }
 
 /**
@@ -258,7 +248,7 @@ export const getSession = query({
       .withIndex("by_tokenHash", (q) => q.eq("tokenHash", hashVerifyToken(token)))
       .first();
     if (!session) return null;
-    const guild = await guildByDiscordId(ctx, session.guildId);
+    const guild = await findGuildByDiscordId(ctx, session.guildId);
     const now = Date.now();
     // Phiên chưa dùng nhưng quá hạn → trả trạng thái "expired" thay vì lỗi mơ hồ.
     const status =
@@ -307,7 +297,7 @@ export const botCreateSession = mutation({
   handler: async (ctx, args) => {
     await requireBotKeyStrict(ctx, args.botKey);
     if (!isIpCollectionEnabled()) throw new Error(IP_COLLECTION_LOCK_REASON);
-    const guild = await guildByDiscordId(ctx, args.guildId);
+    const guild = await findGuildByDiscordId(ctx, args.guildId);
     if (!guild) throw new Error("Server chưa được đồng bộ");
     if (!guild.verifyWebEnabled) throw new Error("Server chưa bật xác minh web");
     if (!/^\d{15,21}$/.test(args.userId)) throw new Error("userId không hợp lệ");
@@ -484,7 +474,7 @@ export const finalize = internalMutation({
       await ctx.db.patch(session._id, { status: "expired" });
       return { ok: false as const, code: "expired" };
     }
-    const guild = await guildByDiscordId(ctx, session.guildId);
+    const guild = await findGuildByDiscordId(ctx, session.guildId);
     if (!guild) return { ok: false as const, code: "guild_missing" };
 
     const signals: HashedSignal[] = [];
@@ -735,14 +725,8 @@ export const botFinishGrant = mutation({
 export const listSessions = query({
   args: { token: v.string(), guildId: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) return null;
-    const guild = await guildByDiscordId(ctx, args.guildId);
-    if (!guild || !canManageGuild(user, guild)) return null;
-    const rawLimit = args.limit ?? 50;
-    const take = Number.isFinite(rawLimit)
-      ? Math.max(1, Math.min(LIST_TAKE, Math.floor(rawLimit)))
-      : 50;
+    if (!(await getManagedGuild(ctx, args.token, args.guildId))) return null;
+    const take = clampInt(args.limit, 1, LIST_TAKE, 50);
     const rows = await ctx.db
       .query("verifySessions")
       .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", args.guildId))
@@ -793,10 +777,7 @@ export const listSessions = query({
 export const listLinks = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) return null;
-    const guild = await guildByDiscordId(ctx, args.guildId);
-    if (!guild || !canManageGuild(user, guild)) return null;
+    if (!(await getManagedGuild(ctx, args.token, args.guildId))) return null;
     const rows = await ctx.db
       .query("verifyLinks")
       .withIndex("by_guildId_score", (q) => q.eq("guildId", args.guildId))
@@ -925,10 +906,7 @@ async function purgeUserVerifyData(ctx: MutationCtx, guildId: string, userId: st
 export const deleteUserVerifyData = mutation({
   args: { token: v.string(), guildId: v.string(), userId: v.string() },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) throw new Error("Chưa đăng nhập");
-    const guild = await guildByDiscordId(ctx, args.guildId);
-    if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền");
+    const { user } = await requireManagedGuild(ctx, args.token, args.guildId, "Không có quyền");
     if (!/^\d{15,21}$/.test(args.userId)) throw new Error("userId không hợp lệ");
 
     const counts = await purgeUserVerifyData(ctx, args.guildId, args.userId);

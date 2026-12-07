@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { getSessionToken } from "../../lib/discord";
+import { filterAssignableRoles, filterTextChannels, getSessionToken } from "../../lib/discord";
 import { cn } from "../../lib/utils";
 import type { GuildData, ReactionRolePanel } from "../../lib/types";
 
@@ -271,8 +271,8 @@ export default function ReactionRolesPanel({ data }: { data: GuildData }) {
   const deletePanel = useMutation(api.hidden.deletePanel);
   const togglePanel = useMutation(api.hidden.togglePanel);
 
-  const textChannels = data.channels.filter((c) => c.type === 0 || c.type === 5);
-  const roleOptions = data.roles.filter((r) => r.name !== "@everyone");
+  const textChannels = filterTextChannels(data.channels);
+  const roleOptions = filterAssignableRoles(data.roles);
   const token = getSessionToken();
   const guildId = data.guild.discordId;
 

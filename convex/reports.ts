@@ -1,10 +1,10 @@
 import { internalMutation, query } from "./_generated/server";
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
 import { HEAT_DEFAULTS } from "./modules";
-import { LIMITS } from "./limits";
+import { LIMITS, clampInt } from "./limits";
 
 const EVENT_FIELDS = (e: {
   module: string;
@@ -36,14 +36,8 @@ export const recentForGuild = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, { token, guildId, limit }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!canManageGuild(user, guild)) return null;
-    const rawLimit = limit ?? 8;
-    const take = Number.isFinite(rawLimit) ? Math.max(1, Math.min(Math.floor(rawLimit), 50)) : 8;
+    if (!(await getManagedGuild(ctx, token, guildId))) return null;
+    const take = clampInt(limit, 1, 50, 8);
     const events = await ctx.db
       .query("antinukeEvents")
       .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", guildId))
@@ -69,12 +63,7 @@ export const historyForGuild = query({
     paginationOpts: paginationOptsValidator,
   },
   handler: async (ctx, { token, guildId, module, from, to, search, paginationOpts }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!canManageGuild(user, guild)) {
+    if (!(await getManagedGuild(ctx, token, guildId))) {
       return { page: [], isDone: true, continueCursor: "" };
     }
     // `from`/`to` phải nằm trong RANGE của index, không phải filter sau index:
@@ -120,18 +109,12 @@ export const heatLeaderboard = query({
     limit: v.optional(v.number()),
   },
   handler: async (ctx, { token, guildId, limit }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return null;
+    const { guild } = managed;
     // TRẦN dùng chung (convex/limits.ts). Chặn ở ĐÂY chứ không chỉ ở UI: gọi
     // API trực tiếp với limit lớn cũng bị cắt.
-    const rawLimit = limit ?? 10;
-    const take = Number.isFinite(rawLimit)
-      ? Math.max(1, Math.min(Math.floor(rawLimit), LIMITS.heatTopRows))
-      : 10;
+    const take = clampInt(limit, 1, LIMITS.heatTopRows, 10);
     const rows = await ctx.db
       .query("heatStates")
       .withIndex("by_guildId_heat", (q) => q.eq("guildId", guildId))

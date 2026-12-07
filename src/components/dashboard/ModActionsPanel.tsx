@@ -4,7 +4,8 @@ import { Card, CardContent } from "../ui/card";
 import ExportCsvButton from "./ExportCsvButton";
 import type { GuildData } from "../../lib/types";
 
-import { dateLocale, translate } from "../../lib/i18n";
+import { formatShortDateTime } from "../../lib/utils";
+import { translate } from "../../lib/i18n";
 const ACTION_STYLE: Record<string, string> = {
   "⏱️ Timeout": "bg-foreground/10 text-foreground border border-foreground/20",
   "👢 Kick": "bg-foreground/20 text-foreground border border-foreground/30",
@@ -86,12 +87,7 @@ export default function ModActionsPanel({ data }: { data: GuildData }) {
                 {actions.map((a) => (
                   <tr key={a._id} className="align-top">
                     <td className="py-2.5 pr-3 whitespace-nowrap text-xs text-muted-foreground">
-                      {new Date(a.createdAt).toLocaleString(dateLocale(), {
-                        day: "2-digit",
-                        month: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatShortDateTime(a.createdAt)}
                     </td>
                     <td className="py-2.5 pr-3">
                       <Badge className={styleFor(a.action)}>

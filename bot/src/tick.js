@@ -521,6 +521,5 @@ module.exports = {
   runBackupJobs,
   runTickOnce,
   _resetBatchBackoffForTest,
-  applySettingsChanges,
   startClaimRenewal,
 };

@@ -19,7 +19,6 @@ import { getSessionToken } from "../../lib/discord";
 import { cn } from "../../lib/utils";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 const LEVEL_BADGE: Record<string, string> = {
   none: "bg-secondary text-muted-foreground",
@@ -70,7 +69,7 @@ export default function ModerationPanel({ data }: { data: GuildData }) {
       // "" = xoá kênh hình phạt riêng (cấu hình cũ): từ nay đích thông báo lấy
       // DUY NHẤT từ Cài đặt → Kênh log, không còn hai nơi ghi đè nhau.
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         punishNoticeChannelId: "",
         ...patch,

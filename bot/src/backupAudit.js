@@ -13,48 +13,17 @@
  * mọi guild, bung + kiểm tra từng bản, xóa bản fake khi chạy với cờ --fix.
  */
 
-const zlib = require("zlib");
-const crypto = require("crypto");
-const { computeChecksum, countMessages } = require("./backupUtils");
+const { computeChecksum, countMessages, unpackBackupStrict } = require("./backupUtils");
 
 /** Nguồn backup hợp lệ mà bot ghi qua đường chuẩn. */
 const VALID_SOURCES = new Set(["backup", "import", "clone"]);
 
 /** Giải nén/giải mã chuỗi backupJson → JSON thô. Trả { json, error }. */
 function unpackBackupJson(backupJson) {
-  if (typeof backupJson !== "string" || backupJson.length === 0) {
-    return { json: null, error: "backupJson rỗng" };
-  }
-  let data = backupJson;
-  // Lớp 1: nén zlib ("z:" + base64) — tiêu chuẩn mọi bản mới.
-  if (data.startsWith("z:")) {
-    try {
-      data = zlib.inflateSync(Buffer.from(data.slice(2), "base64")).toString("utf8");
-    } catch {
-      return { json: null, error: "zlib bung lỗi (bản nén hỏng)" };
-    }
-  }
-  // Lớp 2: mã hóa AES-256-GCM ("e:" + base64) — chỉ khi VPS có BACKUP_ENCRYPT_KEY.
-  if (data.startsWith("e:")) {
-    const key = process.env.BACKUP_ENCRYPT_KEY || null;
-    if (!key) return { json: null, error: "bản mã hóa nhưng VPS thiếu BACKUP_ENCRYPT_KEY" };
-    try {
-      const raw = Buffer.from(data.slice(2), "base64");
-      const iv = raw.subarray(0, 12);
-      const tag = raw.subarray(12, 28);
-      const decipher = crypto.createDecipheriv(
-        "aes-256-gcm",
-        crypto.createHash("sha256").update(key).digest(),
-        iv,
-      );
-      decipher.setAuthTag(tag);
-      data = Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
-    } catch {
-      return { json: null, error: "giải mã AES thất bại (key khác hoặc dữ liệu hỏng)" };
-    }
-  }
+  const { text, error } = unpackBackupStrict(backupJson);
+  if (error) return { json: null, error };
   try {
-    return { json: JSON.parse(data), error: null };
+    return { json: JSON.parse(text), error: null };
   } catch {
     return { json: null, error: "JSON không parse được" };
   }

@@ -59,3 +59,34 @@ export function assertWithinLimit(key: LimitKey, next: number): void {
   if (next <= cap) return;
   throw new Error(`Tối đa ${cap} ${LIMIT_LABELS[key]}. Hãy giảm xuống ${cap}.`);
 }
+
+/** Kẹp số nguyên an toàn cho tham số query (chặn NaN/Infinity/âm về fallback). */
+export function clampInt(
+  value: number | undefined,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  const raw = value ?? fallback;
+  return Number.isFinite(raw) ? Math.max(min, Math.min(max, Math.floor(raw))) : fallback;
+}
+
+/** Kẹp số nguyên cho mutation, từ chối thẳng NaN/Infinity thay vì ghi rác vào DB. */
+export function clampFiniteIntOrThrow(
+  value: number,
+  min: number,
+  max: number,
+  label: string,
+): number {
+  if (!Number.isFinite(value)) throw new Error(`Giá trị ${label} không hợp lệ`);
+  return Math.max(min, Math.min(max, Math.floor(value)));
+}
+
+/** Lọc mảng Discord snowflake hợp lệ, bỏ trùng và cắt theo trần. */
+export function sanitizeSnowflakes(
+  list: string[],
+  max: number,
+  re: RegExp = /^\d{15,20}$/,
+): string[] {
+  return [...new Set(list.map((id) => id.trim()).filter((id) => re.test(id)))].slice(0, max);
+}

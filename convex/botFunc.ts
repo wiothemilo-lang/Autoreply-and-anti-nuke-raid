@@ -25,5 +25,3 @@ export function requireFuncKey(funcKey: string | undefined, funcSeed: string | u
     throw new Error("Chìa khóa chức năng không hợp lệ (funcKey)");
   }
 }
-
-export { FUNC_PREFIX };
