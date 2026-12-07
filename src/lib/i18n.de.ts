@@ -5,12 +5,8 @@
  */
 export const DE: Record<string, string> = {
   /* ==== ĐẶC QUYỀN DỮ LIỆU — P1–P4 (10/10/2026) ==== Xem i18n.en.ts. */
-  "Bảng nhiệt hiện top {n} thành viên": "Die Hitze-Rangliste zeigt die Top {n} Mitglieder",
-  "Log hành động hiện {n} dòng gần nhất": "Das Aktionsprotokoll zeigt die letzten {n} Einträge",
   "Top {n} thành viên bị cảnh báo nhiệt độ vi phạm":
     "Top {n} Mitglieder mit der höchsten Verstoß-Heat",
-  "Xuất CSV tới {n} dòng mỗi lượt": "Exportiert bis zu {n} Zeilen pro Durchlauf",
-  "Xuất được lịch sử trong {n} ngày": "Exportiert den Verlauf der letzten {n} Tage",
   "Không xuất được dữ liệu của server này.":
     "Die Daten dieses Servers konnten nicht exportiert werden.",
   "Không xuất được dữ liệu — thử lại sau ít phút.":
@@ -375,7 +371,6 @@ export const DE: Record<string, string> = {
   "(đã đặt trong Keys) — owner các server khác": "(unter Keys gesetzt) — Owner anderer Server",
   ", không avatar, không huy hiệu → đã bị kick.": ", kein Avatar, kein Abzeichen → gekickt.",
   ", mỗi lần vi phạm đếm": ", jede Übertretung zählt",
-  ". Bot chưa có BOT_KEY sẽ": ". Ein Bot ohne BOT_KEY wird",
   ". Slash command hoạt động độc lập.": ". Slash-Befehle funktionieren unabhängig.",
   "1. Backup đã được đẩy lên GitHub từ trước → dữ liệu vẫn còn.":
     "1. Das Backup wurde zuvor bereits zu GitHub geschoben → Daten sind noch da.",
@@ -463,7 +458,6 @@ export const DE: Record<string, string> = {
   "Bảng điều khiển": "Dashboard",
   "Bảo mật": "Sicherheit",
   "Bật Join Gate": "Join Gate einschalten",
-  "Bật bảo vệ": "Schutz einschalten",
   "Bật xác minh thành viên": "Mitgliederverifizierung einschalten",
   "Bắt đầu ngay": "Jetzt starten",
   "Bắt đầu nhanh": "Schnellstart",
@@ -749,8 +743,6 @@ export const DE: Record<string, string> = {
   "Role đã xác minh (Verified)": "Verifiziert-Rolle",
   "Role được miễn trừ": "Ausgenommene Rollen",
   "Sao chép": "Kopieren",
-  "Seed bí mật (dòng bất kỳ, ví dụ: chuỗi ngẫu nhiên)":
-    "Geheimer Seed (beliebige Zeile, z. B. Zufallszeichenkette)",
   "Self-Diagnose — bot tự dò lỗi": "Selbstdiagnose — der Bot findet eigene Fehler",
   "Server của bạn": "Dein Server",
   "Server hiện tại": "Aktueller Server",
@@ -905,8 +897,6 @@ export const DE: Record<string, string> = {
   "hoặc ID emoji.": "oder eine Emoji-ID.",
   "https://… (đường dẫn ảnh)": "https://… (Bild-URL)",
   "hỗ trợ bạn quản lý server?": "dir bei der Serververwaltung helfen?",
-  "khi khởi động (xác minh token Discord thật) — không cần thao tác gì thêm.":
-    "beim Start (verifiziert den echten Discord-Token) — nichts weiter zu tun.",
   "không bị": "nicht",
   "không cho bot đọc": "gibt dem Bot nicht das Leserecht",
   "không cần tự dán token": "kein Token nötig",
@@ -946,7 +936,6 @@ export const DE: Record<string, string> = {
   "tạo lại emoji/sticker": "Emojis/Sticker neu erstellen",
   tắt: "aus",
   "từ khóa": "Schlüsselwörter",
-  "tự cấp phát chìa khóa an toàn": "stellt selbst einen Sicherheitsschlüssel aus",
   "tự động": "automatisch",
   "và cấu hình cơ bản (prefix, từ ngữ xấu, role mod/admin, kênh log).":
     "und Grundkonfiguration (Präfix, Schimpfwörter, Mod/Admin-Rollen, Log-Kanäle).",
@@ -1577,9 +1566,6 @@ export const DE: Record<string, string> = {
     "ID ermitteln: Entwicklermodus in Discord aktivieren → Nutzer rechtsklicken → ID kopieren.",
   "Đã lưu danh sách quản trị viên nhóm.": "Team-Admin-Liste gespeichert.",
   "Không lưu được.": "Speichern nicht möglich.",
-  "Không kiểm tra được trạng thái": "Status kann nicht abgefragt werden",
-  "Lỗi kết nối — thử lại sau ít phút.":
-    "Verbindungsfehler – bitte in wenigen Minuten erneut versuchen.",
   /* ==== Chuẩn hoá ảnh avatar (07/10/2026) ==== Ablehnungsfehler beim
      Avatar-Upload (src/lib/avatarImage.ts). */
   "Kích thước ảnh không hợp lệ.": "Ungültige Bildabmessungen.",
@@ -1644,8 +1630,6 @@ export const DE: Record<string, string> = {
     "Klicke unten, um dich zu verifizieren und Zugriff auf den Server zu erhalten. Es dauert wenige Sekunden.",
   "Chúng tôi kiểm tra thiết bị và kết nối để chặn tài khoản giả, VPN và tài khoản phụ.":
     "Wir prüfen Gerät und Verbindung, um Fake-Accounts, VPNs und Alt-Accounts zu blockieren.",
-  "Địa chỉ IP không được lưu — chỉ lưu giá trị băm một chiều không thể đảo ngược.":
-    "Die IP-Adresse wird nicht gespeichert — nur ein nicht umkehrbarer Einweg-Hash.",
   "IP thô không được lưu; chỉ lưu HMAC-SHA-256 tách theo từng server.":
     "Die rohe IP wird nicht gespeichert; nur ein serverbezogener HMAC-SHA-256-Wert bleibt.",
   "Dữ liệu cá nhân nhạy cảm": "Sensible personenbezogene Daten",
@@ -1750,8 +1734,6 @@ export const DE: Record<string, string> = {
   proxy: "Proxy",
   datacenter: "Rechenzentrum",
   Datacenter: "Rechenzentrum",
-  "— bot gửi link qua DM; trang web kiểm tra thiết bị/kết nối, chặn VPN và tài khoản phụ.":
-    "— der Bot sendet einen Link per DM; die Webseite prüft Gerät/Verbindung, blockiert VPNs und Alt-Accounts.",
   "🛡️ Web — kiểm tra IP/thiết bị (Double Counter)": "🛡️ Web — prüft IP/Gerät (Double Counter)",
   "Chặn và đuổi khỏi server": "Blockieren und vom Server werfen",
   "Chặn và cấm vĩnh viễn": "Blockieren und dauerhaft bannen",
@@ -1761,11 +1743,7 @@ export const DE: Record<string, string> = {
   "Kết nối hoặc thiết bị của bạn bị đánh giá là rủi ro. Hãy tắt VPN/proxy rồi thử lại, hoặc liên hệ quản trị server.":
     "Deine Verbindung oder dein Gerät wurde als riskant eingestuft. Schalte VPN/Proxy aus und versuche es erneut oder kontaktiere den Server-Administrator.",
   // ── Consent + self-test + xoá dữ liệu verify (11/11/2026) ──
-  "Chúng tôi không lưu địa chỉ IP — chỉ lưu giá trị băm một chiều.":
-    "Wir speichern keine IP-Adresse — nur einen nicht umkehrbaren Hashwert.",
   "Tôi đã đọc và đồng ý với": "Ich habe gelesen und stimme zu:",
-  "và việc kiểm tra thiết bị/kết nối để xác minh.":
-    "sowie den Geräte-/Verbindungsprüfungen zur Verifizierung.",
   "Hãy đọc và đồng ý với chính sách quyền riêng tư trước khi xác minh.":
     "Bitte lies und akzeptiere die Datenschutzrichtlinie vor der Verifizierung.",
   "Kiểm tra sẵn sàng": "Bereitschaftsprüfung",

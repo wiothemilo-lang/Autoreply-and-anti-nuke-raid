@@ -670,4 +670,4 @@ function applyLocalizations(commands) {
   });
 }
 
-module.exports = { applyLocalizations, LOCALIZATIONS };
+module.exports = { applyLocalizations };

@@ -5,10 +5,6 @@
  */
 export const DE_LABELS: Record<string, string> = {
   /* ==== ĐẶC QUYỀN DỮ LIỆU — P1–P4 (10/10/2026) ==== Xem i18n.en.labels.ts. */
-  "Dòng mỗi lượt xuất CSV": "Zeilen pro CSV-Export",
-  "Ngày lịch sử xuất": "Tage des exportierbaren Verlaufs",
-  "Dòng bảng nhiệt": "Zeilen der Hitze-Rangliste",
-  "Dòng log hành động": "Zeilen im Aktionsprotokoll",
   "Xuất log hành động (CSV)": "Aktionsprotokoll exportieren (CSV)",
   "Xuất sự kiện chống nuke (CSV)": "Anti-Nuke-Ereignisse exportieren (CSV)",
   "Xuất bảng nhiệt (CSV)": "Hitze-Rangliste exportieren (CSV)",
@@ -493,43 +489,17 @@ export const DE_LABELS: Record<string, string> = {
   "Điều khoản sử dụng — Protogon": "Nutzungsbedingungen — Protogon",
   "Chính sách quyền riêng tư — Protogon": "Datenschutzerklärung — Protogon",
   "Lưu trữ & xoá dữ liệu — Protogon": "Aufbewahrung & Löschung — Protogon",
-  "Ủng hộ nhà phát triển — Protogon": "Entwickler unterstützen — Protogon",
-  "Giúp duy trì Protogon — bot Discord do nhóm RFTV vận hành. Gói Miễn phí dùng được cho mọi server; quyền góp trang trải máy chủ và thời gian bảo trì, không mở khoá tính năng.":
-    "Hilf mit, Protogon am Laufen zu halten — ein Discord-Bot, betrieben vom RFTV-Team. Der kostenlose Tarif bleibt für jeden Server nutzbar; Spenden decken Server und Wartungszeit und schalten keine Funktionen frei.",
   "Góp ý — Protogon": "Feedback — Protogon",
   "Gửi báo lỗi, đề xuất tính năng hoặc góp ý cho bot Protogon — không cần tài khoản Discord, góp ý đi thẳng tới người làm bot.":
     "Fehler melden, Funktionen vorschlagen oder allgemeines Feedback zum Protogon-Bot senden — ohne Discord-Konto, direkt an den Entwickler.",
-  "Gói Premium — Protogon": "Premium-Tarife — Protogon",
-  "Các gói Premium của Protogon: nâng hạn mức rule tự trả lời, từ khoá cấm, bản backup giữ lại và số ngày lưu backup cho TỪNG server. Gói Miễn phí vẫn dùng được cho mọi server.":
-    "Protogon Premium-Tarife heben die Limits für Auto-Antwort-Regeln, gesperrte Wörter, aufbewahrte Backups und Aufbewahrungstage – pro Server gewählt. Der kostenlose Tarif bleibt für jeden Server nutzbar.",
 
   // ── Beträge (VND) ──
   "50.000đ": "VND 50.000",
-  "100.000đ": "VND 100.000",
-  "300.000đ": "VND 300.000",
-  "Một ly cà phê cho ngày thức khuya": "Ein Kaffee für eine späte Nacht",
-  "Một giờ server không phải lo lỗi cấu hình":
-    "Eine Stunde lang keine Angst vor einer kaputten Konfiguration",
-  "Một đêm deploy mà không sập giữa chừng": "Ein Deploy-Nacht ohne Absturz auf halbem Weg",
 
   // ── Was die Unterstützung bewirkt ──
-  "Bot dùng được cho mọi server, không giới hạn số server":
-    "Der Bot läuft auf jedem Server, ohne Serverlimit",
-  "Không bán dữ liệu, không bán lịch sử tin nhắn của bạn":
-    "Kein Verkauf deiner Daten, kein Verkauf deines Nachrichtenverlaufs",
-  "Báo lỗi và góp ý đi thẳng tới người vận hành bot":
-    "Fehlerberichte und Anregungen gehen direkt an den Bot-Betreiber",
-  "Chi phí máy chủ, tên miền và thời gian bảo trì đều từ đây":
-    "Serverkosten, Domain und Wartungszeit kommen alle von hier",
 
   // ── Namen + Preise der Premium-Tarife ──
   "Miễn phí": "Kostenlos",
-  "Đồng hành": "Unterstützer",
-  "Tiên phong": "Vorreiter",
   "0đ": "VND 0",
-  "49.000đ": "VND 49.000",
-  "99.000đ": "VND 99.000",
   "vĩnh viễn": "für immer",
-  "mỗi tháng": "pro Monat",
-  "Đủ dùng cho hầu hết server cộng đồng.": "Reicht für die meisten Community-Server.",
 };

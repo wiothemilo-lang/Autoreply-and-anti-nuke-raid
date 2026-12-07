@@ -270,7 +270,6 @@ module.exports = {
   componentText,
   messageFingerprint,
   normalizeFuzzy,
-  isNearDuplicate,
   appNameSuspicion,
   isExternalAppSpam,
   isExternalAppTarget,

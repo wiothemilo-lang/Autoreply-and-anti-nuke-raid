@@ -745,7 +745,6 @@ module.exports = {
   KIND_PLACEHOLDER_MAX,
   MAX_KIND_EXTRA_FIELDS,
   EXTRA_VALUE_MAX,
-  defaultTicketKinds,
   normalizeKinds,
   findKind,
   normalizeKind,

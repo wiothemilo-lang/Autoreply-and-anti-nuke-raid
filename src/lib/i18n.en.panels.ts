@@ -173,12 +173,6 @@ export const EN_PANELS: Record<string, string> = {
   "Không khớp": "No match for",
   "{p0} server · {p1} thành viên": "{p0} servers · {p1} members",
   "Lỗi kết nối": "Connection error",
-  "Khi đã đặt seed, MỌI lệnh của bot yêu cầu chìa khóa khớp — kẻ ngoài không thể giả mạo heartbeat/backup/lockdown. Trên VPS dán giá trị seed VỪA NHẬP vào biến":
-    "Once a seed is set, EVERY bot command needs the matching key — outsiders cannot fake heartbeat/backup/lockdown. On the VPS, paste the seed you JUST entered into the variable",
-  "trong bot/.env rồi": "in bot/.env, then",
-  "Đã bật bảo vệ ✅ — dán giá trị seed VỪA NHẬP vào BOT_KEY trên VPS (không hiện lại ở đây).":
-    "Protection enabled ✅ — paste the seed you JUST entered into BOT_KEY on the VPS (it is not shown here again).",
-  "Lỗi khi đặt seed — thử lại.": "Failed to set the seed — try again.",
   "Cho phép AI tổng hợp (Mimo V2.5 qua Kira AI — free 30M tokens/ngày riêng cho việc học; tổng hợp mỗi lượt khi có dữ liệu mới, không đụng hạn mức Groq/NVIDIA)":
     "Allow AI synthesis (Mimo V2.5 via Kira AI — 30M free tokens/day dedicated to learning; synthesises each run when there is new data, without touching the Groq/NVIDIA quota)",
   "Nguồn lượt trước": "Sources last run",
@@ -711,143 +705,16 @@ export const EN_PANELS: Record<string, string> = {
   "Tùy chỉnh đang áp dụng: {p0}.": "Options in effect: {p0}.",
 
   // ── Plan A — mua bằng chuyển khoản ngân hàng (Premium + Admin) ──────────
-  "Chuyển khoản để mua": "Pay by bank transfer",
-  "Chuyển khoản mua gói Premium": "Bank transfer to buy Premium",
-  "Thanh toán một lần qua chuyển khoản — không tự động gia hạn":
-    "One-time bank transfer payment — no automatic renewal",
-  "Quét mã QR để chuyển khoản": "Scan the QR code to transfer",
   "Số tiền": "Amount",
-  "Nội dung chuyển khoản (bắt buộc)": "Transfer reference (required)",
-  "SĐT nhận tiền": "Recipient phone number",
-  "Mã QR nhận chuyển khoản của NGUYEN DUY KHIEM": "QR code for transfers to NGUYEN DUY KHIEM",
-  "Đã sao chép": "Copied",
-  "Bước 1: Mở app ngân hàng hoặc ví điện tử, quét mã QR bên phải.":
-    "Step 1: Open your banking app or e-wallet and scan the QR code on the right.",
-  "Bước 2: Chuyển đúng SỐ TIỀN và gõ đúng NỘI DUNG ở trên.":
-    "Step 2: Transfer the exact AMOUNT and enter the exact REFERENCE above.",
-  'Bước 3: Bấm nút "Tôi đã chuyển khoản" và chờ xác nhận.':
-    'Step 3: Tap "I have transferred" and wait for confirmation.',
-  "đang tải trạng thái…": "loading status…",
-  "Đang tạo mã chuyển khoản…": "Creating transfer code…",
-  "Tôi đã chuyển khoản": "I have transferred",
-  "Đóng hướng dẫn": "Close instructions",
-  "Bấm sau khi bạn ĐÃ chuyển xong — chủ bot so sao kê rồi kích hoạt gói.":
-    "Tap this after you HAVE transferred — the bot owner checks the statement and activates your plan.",
-  "Đã báo chuyển khoản — chờ chủ bot xác nhận":
-    "Transfer reported — waiting for the bot owner to confirm",
-  "Thanh toán thành công": "Payment successful",
-  "Gói {goi} đã được kích hoạt — dùng tới {ngay}": "Your {goi} plan is active — valid until {ngay}",
-  "Gói của bạn đã được kích hoạt. Cảm ơn bạn đã ủng hộ!":
-    "Your plan is now active. Thank you for your support!",
-  "Không tạo được mã chuyển khoản — thử lại sau ít phút.":
-    "Could not create the transfer code — please try again in a few minutes.",
-  "Không báo được trạng thái — thử lại sau.":
-    "Could not report the status — please try again later.",
-  "Đơn này đã hết hạn hoặc bị đóng — hãy tạo mã chuyển khoản mới.":
-    "This order expired or was closed — create a new transfer code.",
-  "Gói được kích hoạt chậm nhất 24 giờ sau khi xác nhận đã nhận tiền (thường là ngay lập tức).":
-    "Your plan is activated within 24 hours of the payment being confirmed (usually immediately).",
-  "Quá 24 giờ chưa kích hoạt? Báo tại Discord kèm mã đơn {ma}.":
-    "Not activated after 24 hours? Report it on Discord with the order code {ma}.",
-  "Chính sách mua bán & cam kết dịch vụ": "Purchase policy & service commitment",
-  "Gói Premium có hiệu lực 30 ngày kể từ khi thanh toán được xác nhận. Mỗi lần mua là một giao dịch riêng, không tự động gia hạn và không lưu thông tin thẻ hay tài khoản ngân hàng của bạn.":
-    "A Premium plan is valid for 30 days from the moment the payment is confirmed. Each purchase is a separate transaction, it never renews automatically, and we do not store your card or bank account details.",
-  "Thời gian kích hoạt — chậm nhất 24 giờ:": "Activation time — at most 24 hours:",
-  "thường là ngay sau khi chủ bot xác nhận đã nhận tiền; trong mọi trường hợp gói được kích hoạt chậm nhất 24 giờ kể từ thời điểm đó.":
-    "usually right after the bot owner confirms the payment was received; in every case the plan is activated within 24 hours of that moment.",
-  "Quá 24 giờ thì sao:": "What if it takes longer than 24 hours:",
-  "nếu quá 24 giờ chưa được kích hoạt, hãy báo tại Discord của chủ bot kèm MÃ ĐƠN (nội dung chuyển khoản). Khiếu nại được xử lý trong 24 giờ tiếp theo; nếu vẫn không kích hoạt được vì lỗi từ phía dịch vụ, bạn được HOÀN 100% số tiền đã chuyển.":
-    "if it is still not activated after 24 hours, report it on the bot owner's Discord with your ORDER CODE (the transfer reference). Complaints are handled within the next 24 hours; if it still cannot be activated because of a fault on our side, you receive a 100% REFUND of the amount you transferred.",
-  "Hoàn tiền:": "Refunds:",
-  "hoàn 100% trong 7 ngày kể từ khi xác nhận nếu lỗi phát sinh từ phía dịch vụ khiến bạn không dùng được gói (không kích hoạt, lỗi kéo dài không khắc phục được). Dịch vụ là phần mềm phi vật thể nên không áp dụng đổi trả hàng hóa; khiếu nại xử lý theo hướng hoàn tiền hoặc kích hoạt lại, do bạn chọn.":
-    "a 100% refund within 7 days of confirmation if the fault is on the service side and keeps you from using the plan (no activation, a lasting failure that cannot be fixed). The service is intangible software, so goods returns do not apply; complaints are resolved either by refund or by re-activation, your choice.",
-  "Thanh toán an toàn:": "Safe payment:",
-  "chỉ quét mã QR do trang này hiển thị và kiểm tra đúng chủ ví NGUYEN DUY KHIEM trước khi chuyển. Chủ bot KHÔNG BAO GIỜ yêu cầu bạn cung cấp mật khẩu ví, mã OTP hay thông tin thẻ.":
-    "only scan the QR code shown on this page and check that the wallet owner really is NGUYEN DUY KHIEM before transferring. The bot owner NEVER asks you for your wallet password, OTP code or card details.",
-  "Cơ sở pháp lý:": "Legal basis:",
-  "giao dịch được lập bằng hình thức điện tử theo Bộ luật Dân sự 2015 (Điều 119); quyền lợi người tiêu dùng theo Luật Bảo vệ quyền lợi người tiêu dùng số 19/2023/QH15 (hợp nhất tại Văn bản hợp nhất 47/VBHN-VPQH); mua bán qua trang mạng theo Luật Thương mại điện tử số 122/2025/QH15 (có hiệu lực từ 01/7/2026). Khiếu nại gửi qua Discord của chủ bot và được phản hồi trong 48 giờ.":
-    "the transaction is made in electronic form under the 2015 Civil Code (Article 119); consumer rights under the Law on Protection of Consumer Rights No. 19/2023/QH15 (as consolidated in Document 47/VBHN-VPQH); online sales under the Law on E-Commerce No. 122/2025/QH15 (in force from 01 July 2026). Complaints are sent via the bot owner's Discord and answered within 48 hours.",
-  "Quyền chấm dứt trong 30 ngày:": "Right to cancel within 30 days:",
-  "nếu thông tin về gói, giá hoặc điều kiện giao dịch mà trang cung cấp không chính xác hoặc không đầy đủ, bạn có quyền đơn phương chấm dứt giao dịch trong 30 ngày kể từ ngày giao kết và được hoàn trả số tiền tương ứng với phần chưa sử dụng trong thời hạn 30 ngày (Điều 38 Luật Bảo vệ quyền lợi người tiêu dùng).":
-    "if the information about the plan, price, or transaction terms that this site provides is inaccurate or incomplete, you have the right to unilaterally terminate the transaction within 30 days from the date it was concluded and to be refunded the amount corresponding to the unused portion within 30 days (Article 38 of the Law on Protection of Consumer Rights).",
-  "Bằng việc bấm mua, bạn xác nhận đã đọc chính sách này. Thanh toán là giao dịch giữa bạn và chủ ví được nêu trên — Protogon chỉ lưu mã đơn và trạng thái để kích hoạt gói.":
-    "By clicking buy you confirm that you have read this policy. The payment is a transaction between you and the wallet owner named above — Protogon only stores the order code and status in order to activate the plan.",
 
   // ── Admin: đơn chờ xác nhận + tổng doanh thu ────────────────────────────
-  "Đơn chuyển khoản chờ xác nhận": "Bank transfers awaiting confirmation",
-  "Hiện không có đơn nào chờ xác nhận.": "No orders are awaiting confirmation right now.",
-  "Mua premium": "Premium purchase",
   Gói: "Plan",
-  "báo lúc": "reported at",
-  "Đã nhận tiền → kích hoạt": "Payment received → activate",
-  "Đã nhận tiền và kích hoạt gói.": "Payment received — plan activated.",
-  "Tổng doanh thu theo tháng / năm": "Total revenue by month / year",
   "tổng cộng": "total",
   "giao dịch": "transactions",
-  "Theo tháng": "By month",
-  Tháng: "Month",
-  "Số GD": "Orders",
-  "Doanh thu": "Revenue",
-  "Chưa có giao dịch.": "No transactions yet.",
-  "Theo năm": "By year",
 
   // ── Đồng ý điều khoản + hạn mức theo server (08/10/2026) ────────────────
-  "Xác nhận mua gói": "Confirm purchase",
-  "Xác nhận mua gói {goi}": "Confirm the {goi} purchase",
-  "Server được mở gói": "Server to unlock",
-  "Server được mở:": "Server being unlocked:",
-  "Server này đang dùng gói Miễn phí.": "This server is on the Free plan.",
-  "Server này đang dùng gói {goi} — hạn tới {ngay}.":
-    "This server is on the {goi} plan — valid until {ngay}.",
-  "Gói áp dụng theo TỪNG SERVER: hạn mức nâng lên chỉ có hiệu lực ở server bạn chọn tại đây.":
-    "Plans apply PER SERVER: the higher limits only take effect on the server you pick here.",
-  "Bạn chưa quản lý server nào có bot Protogon — hãy mời bot vào server trước.":
-    "You do not manage any server with the Protogon bot yet — invite the bot to a server first.",
-  "Hãy chọn server cần mở gói trước khi mua.": "Choose the server to unlock before buying.",
-  "Gói KHÔNG được cấp tự động — bạn chỉ nhận được sau khi admin kiểm tra và kích hoạt.":
-    "The plan is NOT granted automatically — you only receive it after an admin verifies and activates it.",
-  "Thời gian kích hoạt chậm nhất 24 giờ kể từ khi xác nhận đã nhận tiền; nhanh hơn thì thường là ngay.":
-    "Activation within 24 hours of the payment being confirmed; usually it is immediate.",
-  'Sau khi chuyển khoản, bấm "Tôi đã chuyển khoản" để admin đối soát đúng đơn của bạn.':
-    'After transferring, tap "I have transferred" so an admin can match your order.',
-  "Quá 24 giờ chưa kích hoạt thì báo tại Discord chủ bot kèm mã đơn — hoàn 100% nếu lỗi từ phía dịch vụ.":
-    "Not activated after 24 hours? Report it on the bot owner's Discord with your order code — a 100% refund if the fault is on the service side.",
-  "Tôi đã đọc và đồng ý Điều khoản dịch vụ cùng Chính sách mua bán — hiểu rằng gói không được cấp tự động và chỉ được kích hoạt sau khi admin xác nhận, chậm nhất 24 giờ.":
-    "I have read and agree to the Terms of Service and the Purchase policy — and I understand the plan is not granted automatically and is only activated after an admin confirms, within 24 hours at the latest.",
-  "Tôi đồng ý và tạo mã chuyển khoản": "I agree and create the transfer code",
-  "Điều khoản phiên bản {v}.": "Terms version {v}.",
   "Điều khoản dịch vụ": "Terms of Service",
-  "Chính sách mua bán": "Purchase policy",
-  "Gói không được cấp tự động: sau khi chuyển khoản, admin đối soát rồi kích hoạt — chậm nhất 24 giờ.":
-    "The plan is not granted automatically: after your transfer an admin matches it and activates — within 24 hours at the latest.",
-  "Còn khoảng {gio} giờ trước mốc cam kết 24 giờ.":
-    "About {gio} hours left before the 24-hour commitment.",
-  "Đã quá cam kết 24 giờ — báo ngay tại Discord kèm mã đơn để được xử lý.":
-    "The 24-hour commitment has passed — report it on Discord with your order code right away so it gets handled.",
-  "Quá 12 giờ chưa xác nhận": "Over 12 hours unconfirmed",
 
   // ── Thẻ gói trong dashboard (PlanCard) ──────────────────────────────────
-  "Gói {goi}": "{goi} plan",
-  "còn {n} ngày": "{n} days left",
-  "Đang áp dụng cho server này — hạn tới {ngay}.": "Active on this server — valid until {ngay}.",
-  "Server đang dùng gói Miễn phí — mọi hạn mức ở mức cơ bản.":
-    "The server is on the Free plan — every limit is at the basic level.",
-  "Gia hạn": "Renew",
-  "Nâng gói": "Upgrade",
   "Rule auto reply": "Auto-reply rules",
-  "Từ khoá cấm": "Banned words",
-  "Bản backup giữ": "Backups kept",
-  "Ngày giữ backup": "Backup retention (days)",
-  "Gói sắp hết hạn — hết hạn là hạn mức trở về mức Miễn phí ngay. Gia hạn để giữ nguyên.":
-    "The plan is about to expire — once it does the limits drop back to Free immediately. Renew to keep them.",
-  "Giữ nguyên toàn bộ tính năng bảo vệ của gói Miễn phí":
-    "Keeps every protection from the Free plan",
-  "Tối đa {n} rule auto reply mỗi server": "Up to {n} auto-reply rules per server",
-  "Tối đa {n} từ khoá cấm cho automod": "Up to {n} banned words for automod",
-  "Giữ {n} bản backup gần nhất": "Keep the {n} most recent backups",
-  "Giữ backup trong {n} ngày": "Keep backups for {n} days",
-  "Cho server lớn cần trần dữ liệu cao nhất và chặn tối đa.":
-    "For large servers that need the highest data limits and maximum filtering.",
-  "Dành cho server muốn giữ nhiều dữ liệu và chặn nhiều hơn.":
-    "For servers that want to keep more data and filter more.",
 };
