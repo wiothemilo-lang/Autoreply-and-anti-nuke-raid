@@ -154,8 +154,12 @@ function sectionMemoryKey(guildId: string) {
 
 function readRememberedSection(guildId: string): SectionKey {
   if (!guildId) return "overview";
-  const saved = sessionStorage.getItem(sectionMemoryKey(guildId));
-  return (NAV_ITEMS.some((i) => i.key === saved) ? saved : "overview") as SectionKey;
+  try {
+    const saved = sessionStorage.getItem(sectionMemoryKey(guildId));
+    return (NAV_ITEMS.some((i) => i.key === saved) ? saved : "overview") as SectionKey;
+  } catch {
+    return "overview";
+  }
 }
 
 export default function GuildPage() {
@@ -164,9 +168,13 @@ export default function GuildPage() {
   const [section, setSection] = useState<SectionKey>(() => readRememberedSection(guildId));
   const motionSet = useProductMotion();
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [hiddenUnlocked, setHiddenUnlocked] = useState(
-    () => sessionStorage.getItem(hiddenUnlockKey()) === "1",
-  );
+  const [hiddenUnlocked, setHiddenUnlocked] = useState(() => {
+    try {
+      return sessionStorage.getItem(hiddenUnlockKey()) === "1";
+    } catch {
+      return false;
+    }
+  });
   const token = getSessionToken();
   const data = useQuery(api.guilds.getGuild, { token, guildId }) as GuildData | null | undefined;
   const { clientId } = usePublicConfig();
@@ -219,7 +227,11 @@ export default function GuildPage() {
   }, [guildId]);
   useEffect(() => {
     if (!guildId) return;
-    sessionStorage.setItem(sectionMemoryKey(guildId), section);
+    try {
+      sessionStorage.setItem(sectionMemoryKey(guildId), section);
+    } catch {
+      // storage bị chặn — bỏ qua ghi nhớ tab
+    }
   }, [guildId, section]);
 
   useCommandPaletteShortcut(useCallback(() => setPaletteOpen(true), []));
@@ -388,7 +400,11 @@ export default function GuildPage() {
                   <div className="mb-4 flex justify-end">
                     <button
                       onClick={() => {
-                        sessionStorage.removeItem(hiddenUnlockKey());
+                        try {
+                          sessionStorage.removeItem(hiddenUnlockKey());
+                        } catch {
+                          // bỏ qua khi storage bị chặn
+                        }
                         setHiddenUnlocked(false);
                       }}
                       className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

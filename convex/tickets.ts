@@ -15,7 +15,6 @@
  */
 
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
 import { action, mutation, query } from "./_generated/server";
 import { api } from "./_generated/api";
 import { canManageGuild, getUserByToken } from "./auth";
@@ -200,7 +199,10 @@ export const ticketStats = query({
     if (!user || !guild || !canManageGuild(user, guild))
       throw new Error("Không có quyền quản lý server này");
 
-    const windowDays = Math.min(Math.max(Math.floor(days ?? 30), 1), 90);
+    const rawDays = days ?? 30;
+    const windowDays = Number.isFinite(rawDays)
+      ? Math.min(Math.max(Math.floor(rawDays), 1), 90)
+      : 30;
     const since = Date.now() - windowDays * 86_400_000;
     // Index `by_guildId_createdAt` tạo range theo createdAt → chỉ quét ticket
     // trong cửa sổ, không kéo cả lịch sử của server.
@@ -482,7 +484,9 @@ export const ticketTranscriptUrl = query({
       .first();
     if (!guild || !canManageGuild(user, guild))
       throw new Error("Không có quyền quản lý server này");
-    const ticket = await ctx.db.get(ticketId as Id<"tickets">);
+    const normalizedId = ctx.db.normalizeId("tickets", ticketId);
+    if (!normalizedId) return { url: null, at: null };
+    const ticket = await ctx.db.get(normalizedId);
     if (!ticket || ticket.guildId !== guildId) return { url: null, at: null };
     if (!ticket.transcriptStorageId) return { url: null, at: ticket.transcriptAt ?? null };
     const url = await ctx.storage.getUrl(ticket.transcriptStorageId).catch(() => null);

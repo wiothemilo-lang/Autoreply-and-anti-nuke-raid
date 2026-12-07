@@ -138,6 +138,13 @@ function isPaid(label) {
  * Trả `{ usd, known }`; `known: false` khi không có giá (xem nguyên tắc 1).
  * Thiếu `usage` (gateway không trả) → `known: false` chứ KHÔNG phải 0.
  */
+/** Đọc số token không âm hợp lệ; từ chối null/chuỗi rỗng/boolean để không ép thành 0. */
+function parseTokenCount(v) {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean") return NaN;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
 function estimateCost(label, usage) {
   // KHÔNG destructure trong chữ ký: `= {}` chỉ áp dụng cho `undefined`, gặp
   // `null` sẽ ném TypeError NGAY TẠI CHỮ KÝ — tức ngoài mọi try/catch bên
@@ -145,9 +152,9 @@ function estimateCost(label, usage) {
   const { promptTokens, completionTokens } = usage ?? {};
   const p = PRICING[label];
   if (!p) return { usd: null, known: false, reason: "provider chưa có trong bảng giá" };
-  // Token âm là usage lỗi, không phải khoản hoàn tiền.
-  const pin = Number(promptTokens) >= 0 ? Number(promptTokens) : NaN;
-  const pout = Number(completionTokens) >= 0 ? Number(completionTokens) : NaN;
+  // Token âm hoặc null/rỗng là usage lỗi/thiếu, không phải khoản hoàn tiền hay 0 USD.
+  const pin = parseTokenCount(promptTokens);
+  const pout = parseTokenCount(completionTokens);
   if (!Number.isFinite(pin) && !Number.isFinite(pout)) {
     return { usd: null, known: false, reason: "gateway không trả usage" };
   }
@@ -186,10 +193,10 @@ function recordUsage(label, usage, now = Date.now()) {
       calls: 0,
     };
     entry.calls += 1;
-    if (Number.isFinite(Number(promptTokens)) && Number(promptTokens) >= 0)
-      entry.promptTokens += Number(promptTokens);
-    if (Number.isFinite(Number(completionTokens)) && Number(completionTokens) >= 0)
-      entry.completionTokens += Number(completionTokens);
+    const pin = parseTokenCount(promptTokens);
+    const pout = parseTokenCount(completionTokens);
+    if (Number.isFinite(pin)) entry.promptTokens += pin;
+    if (Number.isFinite(pout)) entry.completionTokens += pout;
     // Tiền KHÔNG rõ vẫn được đếm token, nhưng KHÔNG cộng 0 vào tổng tiền —
     // tổng tiền phải là "ít nhất bằng" đã biết, không phải "chắc chắn bằng".
     if (known && Number.isFinite(usd)) entry.usd += usd;

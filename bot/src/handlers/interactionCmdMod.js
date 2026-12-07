@@ -231,10 +231,14 @@ async function lock(client, store, interaction) {
   }
 
   if (done.length === 0) {
+    const skippedShown = skipped.slice(0, 20).join(", ");
+    const skippedMore = skipped.length > 20 ? ` (+${skipped.length - 20} kênh khác)` : "";
+    const content = (
+      (skipped.length ? `Các kênh này đã bị khoá rồi: ${skippedShown}${skippedMore}. ` : "") +
+      (failed.length ? `Lỗi: ${failed.join(" | ").slice(0, 800)}` : "")
+    ).slice(0, 1950);
     return reply({
-      content:
-        (skipped.length ? `Các kênh này đã bị khoá rồi: ${skipped.join(", ")}. ` : "") +
-        (failed.length ? `Lỗi: ${failed.join(" | ").slice(0, 800)}` : ""),
+      content,
       ephemeral: true,
     });
   }

@@ -1897,4 +1897,8 @@ export const EN: Record<string, string> = {
     "{p0} | case N — Offender: @member · Reason: <violation reason>",
   "{p0} | case N — Offender: @thànhviên · Reason: <lý do> · Responsible moderator: @người áp dụng":
     "{p0} | case N — Offender: @member · Reason: <reason> · Responsible moderator: @moderator",
+  "Bạn có thay đổi chưa lưu. Thay đổi sẽ mất nếu bạn rời đi. Vẫn đi tiếp?":
+    "You have unsaved changes. They will be lost if you leave. Continue anyway?",
+  "Bạn có thay đổi tùy chỉnh khôi phục chưa lưu — hãy bấm Lưu trước khi khôi phục":
+    "You have unsaved restore option changes — click Save before restoring",
 };

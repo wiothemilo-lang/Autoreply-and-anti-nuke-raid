@@ -739,7 +739,10 @@ export const listSessions = query({
     if (!user) return null;
     const guild = await guildByDiscordId(ctx, args.guildId);
     if (!guild || !canManageGuild(user, guild)) return null;
-    const take = Math.max(1, Math.min(LIST_TAKE, args.limit ?? 50));
+    const rawLimit = args.limit ?? 50;
+    const take = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(LIST_TAKE, Math.floor(rawLimit)))
+      : 50;
     const rows = await ctx.db
       .query("verifySessions")
       .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", args.guildId))
@@ -1039,16 +1042,23 @@ export const botRunRetention = mutation({
       deleted++;
     }
 
-    const expiredBans = await ctx.db
+    // Tách thành 2 truy vấn giới hạn để 100 bản ghi hết hạn 0..90 ngày (đã tắt
+    // `active: false`) không chắn mất các bản ghi MỚI hết hạn vẫn còn `active: true`.
+    const deletableBans = await ctx.db
+      .query("ipBans")
+      .withIndex("by_expiresAt", (q) => q.lt("expiresAt", now - 90 * DAY))
+      .take(100);
+    for (const row of deletableBans) {
+      await ctx.db.delete(row._id);
+      deleted++;
+    }
+    const recentlyExpiredBans = await ctx.db
       .query("ipBans")
       .withIndex("by_expiresAt", (q) => q.lt("expiresAt", now))
+      .order("desc")
       .take(100);
-    for (const row of expiredBans) {
-      // Hết hạn quá 90 ngày → xoá hẳn; trong 90 ngày giữ dấu vết nhưng tắt.
-      if (row.expiresAt < now - 90 * DAY) {
-        await ctx.db.delete(row._id);
-        deleted++;
-      } else if (row.active) {
+    for (const row of recentlyExpiredBans) {
+      if (row.active && row.expiresAt >= now - 90 * DAY) {
         await ctx.db.patch(row._id, { active: false });
       }
     }

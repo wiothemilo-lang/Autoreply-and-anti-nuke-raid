@@ -348,6 +348,25 @@ async function main() {
     );
   }
 
+  // ── Token âm không làm prom-client ném lỗi và đánh rơi toàn bộ metrics ──
+  {
+    metrics.__resetForTest();
+    metrics.observeAiCall("openai", {
+      durationSeconds: 0.5,
+      promptTokens: -100,
+      completionTokens: 50,
+      costUsd: 0.01,
+    });
+    const snap = metrics.snapshot();
+    check(
+      "observeAiCall: promptTokens âm bị bỏ qua nhưng vẫn giữ completionTokens, cost và aiCalls",
+      snap.counters['bot_ai_tokens_total{provider="openai",direction="prompt"}'] === undefined &&
+        snap.counters['bot_ai_tokens_total{provider="openai",direction="completion"}'] === 50 &&
+        snap.counters['bot_ai_cost_usd_total{provider="openai"}'] === 0.01 &&
+        snap.counters['bot_ai_calls_total{provider="openai",outcome="ok"}'] === 1,
+    );
+  }
+
   realLog(`\nKết quả metrics: ${pass} PASS, ${fail} FAIL`);
   process.exit(fail > 0 ? 1 : 0);
 }

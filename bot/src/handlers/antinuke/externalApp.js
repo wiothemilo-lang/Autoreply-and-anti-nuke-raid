@@ -445,15 +445,26 @@ module.exports = function createAntiNukeLayer({ client, store, state, core, ai, 
     // bot quen thuộc; tầng audit (IntegrationCreate) đã xử lý app kết nối ngoài.
     if (!isExternalAppTarget({ isBot, isWebhook })) return;
 
+    // Dựng nội dung tổng hợp (content + embed title/description/fields + component)
+    // TRƯỚC bước miễn trừ tên webhook — kẻ raid đặt username webhook "carl-bot"
+    // rồi nhét link mời / ping vào embed vẫn phải bị chặn.
+    const embedHay = (message.embeds || [])
+      .map((e) => {
+        const fields = (e?.fields || []).map((f) => `${f?.name || ""} ${f?.value || ""}`).join(" ");
+        return `${e?.title || ""} ${e?.description || ""} ${fields}`;
+      })
+      .join(" ");
+    const hay = `${message.content || ""} ${embedHay} ${componentText(message.components)}`;
+
     // Whitelist known logging bots (Carl-bot, MEE6, Dyno...) — tạo webhook hợp pháp
     // để ghi log, KHÔNG phải external app raid.
     // Chỉ khớp CHÍNH XÁC tên (không dùng `.includes()`) và KHÔNG miễn trừ khi
-    // nội dung chứa dấu hiệu raid (@everyone/@here/link mời Discord) — kẻ raid
-    // có thể tự đặt username webhook bất kỳ theo từng request.
+    // nội dung/embed/component chứa dấu hiệu raid (@everyone/@here/ping role/link mời).
     const webhookName = (message.author?.username || "").trim().toLowerCase();
-    const hasRaidPayload = /(@everyone|@here|discord\.gg\/|discord\.com\/invite\/)/i.test(
-      message.content || "",
-    );
+    const hasRaidPayload =
+      /(@everyone|@here|<@&\d+>|discord\.gg\/|discord\.com\/invite\/|discordapp\.com\/invite\/|dsc\.gg\/|invite\.gg\/)/i.test(
+        hay,
+      );
     if (webhookName && !hasRaidPayload && KNOWN_LOGGING_BOTS.includes(webhookName)) return;
 
     const config = await store.getConfig(message.guild.id);
@@ -485,7 +496,6 @@ module.exports = function createAntiNukeLayer({ client, store, state, core, ai, 
     appMsgSamples.set(key, fresh);
     const count = fresh.length;
 
-    const hay = `${message.content || ""} ${(message.embeds || []).map((e) => e.title || e.description || "").join(" ")} ${componentText(message.components)}`;
     const {
       triggered,
       sameFingerprint,

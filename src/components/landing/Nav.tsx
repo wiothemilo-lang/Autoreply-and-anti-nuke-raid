@@ -9,6 +9,7 @@ import {
   clearLegacyDiscordAccess,
   clearSessionToken,
   discordAvatarUrl,
+  getRememberLogin,
   setRememberLogin,
 } from "../../lib/discord";
 import { useMeSession } from "./shared";
@@ -27,14 +28,19 @@ export default function Nav() {
   const avatar = me?.user
     ? discordAvatarUrl({ id: me.user.discordId, avatar: me.user.avatar })
     : null;
-  const [remember, setRemember] = useState(sessionStorage.getItem("wio_remember_login") !== "0");
+  const [remember, setRemember] = useState(() => getRememberLogin());
 
   async function handleLogout() {
     setMenuOpen(false);
-    await logout({ token });
-    clearSessionToken();
-    clearLegacyDiscordAccess();
-    navigate("/");
+    try {
+      await logout({ token });
+    } catch {
+      // Mạng lỗi hoặc phiên đã hết hạn — vẫn phải xoá token cục bộ.
+    } finally {
+      clearSessionToken();
+      clearLegacyDiscordAccess();
+      navigate("/");
+    }
   }
 
   return (

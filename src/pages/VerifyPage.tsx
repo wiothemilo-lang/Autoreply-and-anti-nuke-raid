@@ -155,7 +155,9 @@ export default function VerifyPage() {
 
   const [phase, setPhase] = useState<Phase>("loading");
   const [message, setMessage] = useState("");
-  const [human, setHuman] = useState(false);
+  // null = chưa bấm xác minh; chỉ hiện cảnh báo công cụ tự động khi submit()
+  // thật sự đánh giá `looksHuman === false` (không đổ oan trên link hết hạn/sai).
+  const [human, setHuman] = useState<boolean | null>(null);
   /** Đồng ý xử lý dữ liệu — bắt buộc trước khi gửi bất kỳ tín hiệu nào. */
   const [consent, setConsent] = useState(false);
   const mountedAt = useRef(Date.now());
@@ -227,9 +229,14 @@ export default function VerifyPage() {
       return;
     }
     if (session.status === "pending") {
-      setPhase(expired ? "error" : "ready");
-      if (expired)
+      if (expired) {
+        setPhase("error");
         setMessage(translate("Link đã hết hạn — hãy bấm lại nút xác minh trong Discord."));
+      } else {
+        // Không ghi đè phase khi đang gửi (`sending`) hoặc vừa nhận lỗi từ submit (`error`)
+        // — ví dụ `markServed` cập nhật document reactive giữa lúc đang POST `/verify/complete`.
+        setPhase((cur) => (cur === "sending" || cur === "error" ? cur : "ready"));
+      }
       return;
     }
     setPhase("error");

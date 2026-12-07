@@ -39,9 +39,13 @@ const DISCORD_LOGO = (
 export default function AuthPage() {
   const { clientId, loading: configLoading, error: configError } = usePublicConfig();
   const [loading, setLoading] = useState(false);
-  const [remember, setRemember] = useState(
-    () => sessionStorage.getItem(REMEMBER_LOGIN_KEY) !== "0",
-  );
+  const [remember, setRemember] = useState(() => {
+    try {
+      return sessionStorage.getItem(REMEMBER_LOGIN_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  });
   const location = useLocation();
   const returnTo = new URLSearchParams(location.search).get("returnTo") ?? "/dashboard";
   // Phiên còn sống thì `/auth` KHÔNG được hỏi lại (bug thật: bấm Back sau khi

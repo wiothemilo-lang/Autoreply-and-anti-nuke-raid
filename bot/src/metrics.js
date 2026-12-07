@@ -214,11 +214,11 @@ function observeAiCall(
 ) {
   const p = label(provider);
   try {
-    if (Number.isFinite(promptTokens)) {
+    if (Number.isFinite(promptTokens) && promptTokens > 0) {
       aiTokensTotal.inc({ provider: p, direction: "prompt" }, promptTokens);
       bump(agg.aiTokens, `${p}|prompt`, promptTokens);
     }
-    if (Number.isFinite(completionTokens)) {
+    if (Number.isFinite(completionTokens) && completionTokens > 0) {
       aiTokensTotal.inc({ provider: p, direction: "completion" }, completionTokens);
       bump(agg.aiTokens, `${p}|completion`, completionTokens);
     }

@@ -474,8 +474,13 @@ async function chatOne(p, messages, opts) {
   const seconds = Number(process.hrtime.bigint() - started) / 1e9;
   try {
     if (content) {
-      const promptTokens = Number(usage?.prompt_tokens) || undefined;
-      const completionTokens = Number(usage?.completion_tokens) || undefined;
+      const nonNeg = (v) => {
+        if (v === null || v === undefined || v === "" || typeof v === "boolean") return undefined;
+        const n = Number(v);
+        return Number.isFinite(n) && n >= 0 ? n : undefined;
+      };
+      const promptTokens = nonNeg(usage?.prompt_tokens);
+      const completionTokens = nonNeg(usage?.completion_tokens);
       // Tiền: tính TỪ usage thật, không suy đoán từ độ dài chuỗi. Gateway
       // không trả usage thì `known:false` — xem aiPricing.js nguyên tắc 1.
       const cost = aiPricing().recordUsage(p.label, { promptTokens, completionTokens });

@@ -137,13 +137,35 @@ console.log("=== E. Người thật giữ nguyên quyền lợi ===");
   check("E2 mod role được miễn", isExempt(mod, {}, { modRoles: ["modrole"] }));
 }
 
-console.log("=== F. Bot logging hợp pháp (theo tên + phải là BOT thật) ===");
+console.log("=== F. Bot logging hợp pháp (theo tên + BOT thật + VerifiedBot) ===");
 {
+  const verifiedFlags = { has: (f) => f === VERIFIED_BIT };
   check(
-    "F1 Carl-bot nhận diện",
-    isKnownLoggingBot({ username: "Carl-bot", tag: "Carl-bot#0001", bot: true }),
+    "F1 Carl-bot đã xác minh nhận diện",
+    isKnownLoggingBot({
+      username: "Carl-bot",
+      tag: "Carl-bot#0001",
+      bot: true,
+      flags: verifiedFlags,
+    }),
   );
-  check("F2 MEE6 nhận diện", isKnownLoggingBot({ username: "MEE6", tag: "MEE6#4876", bot: true }));
+  check(
+    "F2 MEE6 đã xác minh nhận diện",
+    isKnownLoggingBot({ username: "MEE6", tag: "MEE6#4876", bot: true, flags: verifiedFlags }),
+  );
+  check(
+    "F2b bot nuke chưa xác minh mạo danh Carl-bot KHÔNG được miễn",
+    !isKnownLoggingBot({
+      username: "Carl-bot",
+      tag: "Carl-bot#0001",
+      bot: true,
+      flags: { has: () => false },
+    }),
+  );
+  check(
+    "F2c bot nuke thiếu flags mạo danh Dyno KHÔNG được miễn",
+    !isKnownLoggingBot({ username: "Dyno", tag: "Dyno#1234", bot: true }),
+  );
   check(
     "F3 bot nuke lạ KHÔNG nhận diện",
     !isKnownLoggingBot({ username: "FreeNitroGen", tag: "FreeNitroGen#1234", bot: true }),
@@ -241,9 +263,16 @@ console.log("=== J. Cảnh báo bot lạ (suspiciousBotAlert) ===");
     v2.alert && v2.kind === "unknown" && !v2.youngAcc,
   );
   const v3 = strangeBotVerdict({
-    user: mkBotUser({ username: "Carl-bot", tag: "Carl-bot#0001", ageDays: 3 }),
+    user: mkBotUser({ username: "Carl-bot", tag: "Carl-bot#0001", ageDays: 3, verified: true }),
   });
-  check("J3 bot logging hợp pháp → KHÔNG cảnh báo", !v3.alert && v3.kind === "logging");
+  check("J3 bot logging đã xác minh → KHÔNG cảnh báo", !v3.alert && v3.kind === "logging");
+  const v3Fake = strangeBotVerdict({
+    user: mkBotUser({ username: "Carl-bot", tag: "Carl-bot#0001", ageDays: 3, verified: false }),
+  });
+  check(
+    "J3b bot chưa xác minh mạo danh Carl-bot → VẪN cảnh báo",
+    v3Fake.alert && v3Fake.kind === "unknown-young",
+  );
   const v4 = strangeBotVerdict({ user: mkBotUser({ verified: true, ageDays: 3 }) });
   check("J4 bot có tick xác minh → KHÔNG cảnh báo", !v4.alert && v4.kind === "verified");
   const v5 = strangeBotVerdict({ user: { bot: false } });

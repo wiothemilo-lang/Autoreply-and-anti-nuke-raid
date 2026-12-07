@@ -493,6 +493,36 @@ const store = {
         "OpenPhish không bị refreshUrlhaus ghi đè xoá mất",
         okOp === true && engine.isUrlhausDomain("phish-only.bad"),
       );
+
+      // Chặt giữa dòng URL không được đầu độc blocklist bằng domain hợp lệ,
+      // và fallback CSV URLhaus không được lấy cột urlhaus.abuse.ch.
+      globalThis.fetch = async (url) => {
+        if (String(url).includes("openphish")) {
+          const pad = "https://filler-phish.bad/a\n".repeat(25_000); // > 600KB
+          return {
+            ok: true,
+            status: 200,
+            text: async () => pad.slice(0, 599_990) + "https://google.com.evil-phish.xyz/login\n",
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            '"102","2026-09-01 00:00:00 UTC","ftp://bad-ftp.example/a","online","","","https://urlhaus.abuse.ch/url/102/"\n' +
+            '"103","2026-09-01 00:00:00 UTC","http://real-malware.bad/x.exe","online","","","https://urlhaus.abuse.ch/url/103/"\n',
+        };
+      };
+      await engine.refreshOpenPhish(store);
+      await engine.refreshUrlhaus(store);
+      check(
+        "cắt feed OpenPhish lùi về dấu xuống dòng, không chặn nhầm google.com",
+        !engine.isUrlhausDomain("google.com") && engine.isUrlhausDomain("filler-phish.bad"),
+      );
+      check(
+        "URLhaus CSV bỏ qua cột urlhaus.abuse.ch khi cột 2 không phải http(s)",
+        !engine.isUrlhausDomain("urlhaus.abuse.ch") && engine.isUrlhausDomain("real-malware.bad"),
+      );
       globalThis.fetch = keepFetch;
     }
   }

@@ -25,23 +25,54 @@ interface StoredSession {
   e: number; // expiresAt (ms)
 }
 
+/** Đọc/ghi Web Storage an toàn — không ném SecurityError trên chế độ riêng tư/sandbox bị chặn storage. */
+function safeStorageGet(store: () => Storage, key: string): string | null {
+  try {
+    return store().getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeStorageSet(store: () => Storage, key: string, value: string): void {
+  try {
+    store().setItem(key, value);
+  } catch {
+    // storage bị chặn hoặc đầy quota — bỏ qua để không vỡ giao diện
+  }
+}
+
+function safeStorageRemove(store: () => Storage, key: string): void {
+  try {
+    store().removeItem(key);
+  } catch {
+    // storage bị chặn — không có gì để xoá
+  }
+}
+
+/** Trạng thái "Lưu đăng nhập" hiện tại (mặc định true nếu chưa đặt hoặc storage bị chặn). */
+export function getRememberLogin(): boolean {
+  return safeStorageGet(() => sessionStorage, REMEMBER_LOGIN_KEY) !== "0";
+}
+
 /** Bật/tắt "Lưu đăng nhập" — chuyển token giữa sessionStorage và localStorage. */
 export function setRememberLogin(remember: boolean): void {
-  sessionStorage.setItem(REMEMBER_LOGIN_KEY, remember ? "1" : "0");
+  safeStorageSet(() => sessionStorage, REMEMBER_LOGIN_KEY, remember ? "1" : "0");
   const token = getSessionToken();
   if (!token) return;
   if (remember) {
-    localStorage.setItem(
+    safeStorageSet(
+      () => localStorage,
       SESSION_TOKEN_KEY,
       JSON.stringify({
         t: token,
         e: Date.now() + SESSION_EXPIRY_DAYS * 86400_000,
       } as StoredSession),
     );
-    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+    safeStorageRemove(() => sessionStorage, SESSION_TOKEN_KEY);
   } else {
-    localStorage.removeItem(SESSION_TOKEN_KEY);
-    sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+    safeStorageRemove(() => localStorage, SESSION_TOKEN_KEY);
+    safeStorageSet(() => sessionStorage, SESSION_TOKEN_KEY, token);
   }
 }
 
@@ -50,15 +81,15 @@ export function setRememberLogin(remember: boolean): void {
  * localStorage (có lưu đăng nhập — tự hết hạn sau 7 ngày).
  */
 export function getSessionToken(): string {
-  const fromSession = sessionStorage.getItem(SESSION_TOKEN_KEY);
+  const fromSession = safeStorageGet(() => sessionStorage, SESSION_TOKEN_KEY);
   if (fromSession) return fromSession;
-  const raw = localStorage.getItem(SESSION_TOKEN_KEY);
+  const raw = safeStorageGet(() => localStorage, SESSION_TOKEN_KEY);
   if (!raw) return "";
   try {
     const parsed = JSON.parse(raw) as StoredSession;
     if (parsed && typeof parsed.t === "string" && typeof parsed.e === "number") {
       if (Date.now() > parsed.e) {
-        localStorage.removeItem(SESSION_TOKEN_KEY);
+        safeStorageRemove(() => localStorage, SESSION_TOKEN_KEY);
         return "";
       }
       return parsed.t;
@@ -69,26 +100,34 @@ export function getSessionToken(): string {
   /* Trước đây hàm trả `raw` cho qua: client giữ một token vô hạn hạn, gửi lên
      server (server vẫn từ chối nhờ sessionExpired/isCurrentSession) rồi hiện
      "Vui lòng đăng nhập" thay vì đá về /auth. Xoá luôn để lần sau sạch. */
-  localStorage.removeItem(SESSION_TOKEN_KEY);
+  safeStorageRemove(() => localStorage, SESSION_TOKEN_KEY);
   return "";
 }
 
 /** Lưu token theo lựa chọn "Lưu đăng nhập" của người dùng. */
 export function setSessionToken(token: string): void {
   clearLegacyDiscordAccess();
-  const remember = sessionStorage.getItem(REMEMBER_LOGIN_KEY) !== "0";
+  const remember = getRememberLogin();
   if (remember) {
-    sessionStorage.removeItem(SESSION_TOKEN_KEY);
-    localStorage.setItem(
-      SESSION_TOKEN_KEY,
-      JSON.stringify({
-        t: token,
-        e: Date.now() + SESSION_EXPIRY_DAYS * 86400_000,
-      } as StoredSession),
-    );
+    try {
+      sessionStorage.removeItem(SESSION_TOKEN_KEY);
+      localStorage.setItem(
+        SESSION_TOKEN_KEY,
+        JSON.stringify({
+          t: token,
+          e: Date.now() + SESSION_EXPIRY_DAYS * 86400_000,
+        } as StoredSession),
+      );
+    } catch {
+      // storage bị chặn hoặc đầy quota — bỏ qua để không vỡ giao diện
+    }
   } else {
-    localStorage.removeItem(SESSION_TOKEN_KEY);
-    sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+    try {
+      localStorage.removeItem(SESSION_TOKEN_KEY);
+      sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+    } catch {
+      // storage bị chặn hoặc đầy quota — bỏ qua để không vỡ giao diện
+    }
   }
 }
 
@@ -101,15 +140,21 @@ export function clearLegacyDiscordAccess(): void {
     localStorage.removeItem(LEGACY_DISCORD_ACCESS_KEY);
   } catch {
     // localStorage bị chặn (private mode / policy) → không có gì để dọn.
-    // Trước đây lỗi SecurityError ở đây ném NGAY lúc module main.tsx chạy,
-    // trước try/catch của start() ⇒ không mount React, preloader kẹt 0%.
   }
 }
 
 /** Xóa token phiên ở cả hai nơi. */
 export function clearSessionToken(): void {
-  localStorage.removeItem(SESSION_TOKEN_KEY);
-  sessionStorage.removeItem(SESSION_TOKEN_KEY);
+  try {
+    localStorage.removeItem(SESSION_TOKEN_KEY);
+  } catch {
+    // bỏ qua khi storage bị chặn
+  }
+  try {
+    sessionStorage.removeItem(SESSION_TOKEN_KEY);
+  } catch {
+    // bỏ qua khi storage bị chặn
+  }
 }
 
 export function base64UrlEncode(bytes: Uint8Array): string {

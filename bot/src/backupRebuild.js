@@ -394,12 +394,15 @@ async function replayIntoChannel(channel, msgs, webhookName, avatarUrl, onProgre
       : attachLine || (files.length > 0 ? "" : "(tin không có nội dung)");
     try {
       if (webhook) {
-        const payload = { username: String(m.authorName || "?").slice(0, 32) || "?" };
+        const payload = {
+          username: String(m.authorName || "?").slice(0, 32) || "?",
+          allowedMentions: { parse: [] },
+        };
         if (body.trim()) payload.content = body.slice(0, 2000);
         if (files.length > 0) payload.files = files;
         await webhook.send(payload);
       } else {
-        const payload = {};
+        const payload = { allowedMentions: { parse: [] } };
         if (body.trim()) payload.content = `**${m.authorName || "?"}:** ${body.slice(0, 1900)}`;
         if (files.length > 0) payload.files = files;
         await channel.send(payload);

@@ -116,6 +116,10 @@ module.exports = function createAntiNukeState({ client, store }) {
     return arr.filter((j) => j.ts >= cutoff).length;
   }
 
+  // Chỉ chấp nhận bản ghi audit gần đây (15s): tránh quy kết nhầm vào lần kick
+  // hoặc bulk delete từ nhiều tuần trước khi member cũ tự rời hoặc entry mới chưa tới.
+  const AUDIT_FRESH_MS = 15_000;
+
   async function auditLookup(guild, eventType, targetId) {
     // Nếu chỉ lấy 5 entry, một burst kick có thể đẩy target ra khỏi cửa sổ và
     // khiến bot tưởng bot tự rời. Lấy đủ 50 entry; khi target vẫn miss nhưng
@@ -123,8 +127,13 @@ module.exports = function createAntiNukeState({ client, store }) {
     const limit = 50;
     try {
       const fetched = await guild.fetchAuditLogs({ type: eventType, limit });
+      const now = Date.now();
+      const isFresh = (e) =>
+        e && (typeof e.createdTimestamp !== "number" || now - e.createdTimestamp <= AUDIT_FRESH_MS);
       if (targetId) {
-        const entry = fetched.entries.find((e) => e.target?.id === targetId);
+        const entry = fetched.entries.find(
+          (e) => (e.target?.id === targetId || e.extra?.channel?.id === targetId) && isFresh(e),
+        );
         const entryCount = fetched.entries.size ?? fetched.entries.length ?? 0;
         return {
           ok: true,
@@ -134,7 +143,13 @@ module.exports = function createAntiNukeState({ client, store }) {
         };
       }
       const first = fetched.entries.first();
-      return { ok: true, found: !!first, ambiguous: false, executor: first?.executor ?? null };
+      const freshFirst = isFresh(first) ? first : null;
+      return {
+        ok: true,
+        found: !!freshFirst,
+        ambiguous: false,
+        executor: freshFirst?.executor ?? null,
+      };
     } catch {
       return { ok: false, found: false, ambiguous: true, executor: null };
     }

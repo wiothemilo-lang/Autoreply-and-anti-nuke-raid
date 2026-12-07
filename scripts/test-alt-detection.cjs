@@ -247,6 +247,7 @@ module.exports = {
     const timeout = await alt.scanGuildForAltsAsync(guild, config, {
       useWorker: true,
       deadlineMs: 25,
+      workerGraceMs: 20,
       createWorker() {
         const silent = new EventEmitter();
         silent.terminate = async () => stopped++;
@@ -261,6 +262,31 @@ module.exports = {
         timeout.truncated &&
         timeout.scanned === 0 &&
         timeout.links.length === 0,
+    );
+
+    // Worker thật vượt deadline vẫn phải kịp trả kết quả quét từng phần nhờ ân hạn watchdog.
+    // Chọn đủ nhiều thành viên + deadline 500ms để worker kịp khởi động (kể cả dưới c8/CI)
+    // nhưng vẫn chắc chắn chạm deadline giữa chừng.
+    const bigMembers = Array.from({ length: 2800 }, (_, i) => ({
+      id: `m-${i}`,
+      nickname: null,
+      user: { username: `raider_clone_${String(i).padStart(4, "0")}`, bot: false },
+    }));
+    const partialWorker = await alt.scanGuildForAltsAsync(
+      mkGuild("g-worker-partial", bigMembers),
+      config,
+      {
+        useWorker: true,
+        deadlineMs: 500,
+        linkLimit: 3,
+      },
+    );
+    check(
+      "worker chạm deadline vẫn trả được kết quả từng phần (không bị kill mất trắng)",
+      partialWorker.engine === "worker" &&
+        partialWorker.hitDeadline === true &&
+        partialWorker.scanned > 0 &&
+        partialWorker.links.length > 0,
     );
 
     let release;

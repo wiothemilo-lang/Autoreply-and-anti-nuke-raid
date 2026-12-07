@@ -14,6 +14,7 @@
  */
 
 import { useEffect } from "react";
+import { translate } from "./i18n";
 
 /** panelId → có thay đổi chưa lưu hay không. */
 const dirtyPanels = new Set<string>();
@@ -86,5 +87,5 @@ export function confirmLeave(): boolean {
   // chạy ngoài trình duyệt (bun), nơi `window` không tồn tại.
   const ask = (globalThis as { confirm?: (m: string) => boolean }).confirm;
   if (typeof ask !== "function") return true;
-  return ask("Bạn có thay đổi chưa lưu. Thay đổi sẽ mất nếu bạn rời đi. Vẫn đi tiếp?");
+  return ask(translate("Bạn có thay đổi chưa lưu. Thay đổi sẽ mất nếu bạn rời đi. Vẫn đi tiếp?"));
 }

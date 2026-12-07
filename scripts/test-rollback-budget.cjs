@@ -384,6 +384,92 @@ const shared = require("../bot/src/handlers/antinuke/shared");
     // Chờ grace window (GRACE_MS 60s là quá lâu cho test → dùng guild khác coi như
     // hết cooldown nhưng pending của g-s3 vẫn chờ; chỉ verify pending gộp — rollback
     // thật đã test ở trên qua runRollback trực tiếp).
+
+    // S3 cooldown: sau khi vừa rollback xong, scheduleRollback phải từ chối ngay trong cooldown.
+    rb.reset();
+    await rb.runRollback(guild, ["massRoleDelete"], "atk", { force: true });
+    const inCd = rb.scheduleRollback(guild, "massRoleDelete", "atk");
+    check(
+      "S3: scheduleRollback bị chặn khi đang trong cooldown 10 phút",
+      inCd.scheduled === false && inCd.reason === "trong cooldown",
+    );
+  }
+
+  // ── S4 race condition: hai lượt maybeIsolate đồng thời không tạo 2 role / không xoá mất removedRoles ──
+  {
+    const vbRace = createVandalBudget();
+    let roleCreateCount = 0;
+    const removedOrder = [];
+    const rolesMap = new Map();
+    const guildRace = {
+      id: "g-race",
+      ownerId: "owner",
+      roles: {
+        cache: rolesMap,
+        create: async (opts) => {
+          roleCreateCount++;
+          await new Promise((r) => setTimeout(r, 15));
+          const created = { id: "iso-race-" + roleCreateCount, name: opts.name };
+          rolesMap.set(created.id, created);
+          return created;
+        },
+      },
+      members: {
+        me: { roles: { highest: { position: 100 } } },
+        fetch: async () => null,
+      },
+    };
+    const memberRoleCache = new Map([
+      [
+        "r-mod",
+        {
+          id: "r-mod",
+          position: 10,
+          managed: false,
+          permissions: { has: () => true },
+        },
+      ],
+    ]);
+    const memberRace = {
+      id: "attacker-race",
+      permissions: { has: () => false },
+      roles: {
+        cache: memberRoleCache,
+        add: async () => {
+          await new Promise((r) => setTimeout(r, 10));
+        },
+        remove: async (rid) => {
+          await new Promise((r) => setTimeout(r, 10));
+          if (memberRoleCache.delete(rid)) removedOrder.push(rid);
+        },
+      },
+      timeout: async () => {},
+    };
+    const [r1, r2] = await Promise.all([
+      vbRace.maybeIsolate(guildRace, memberRace, 11),
+      vbRace.maybeIsolate(guildRace, memberRace, 12),
+    ]);
+    const entry = vbRace._budget.get("g-race:attacker-race");
+    const restoredRoles = [];
+    guildRace.members.fetch = async () => ({
+      roles: {
+        remove: async () => {},
+        add: async (rid) => restoredRoles.push(rid),
+      },
+    });
+    await vbRace.tickReleases(
+      { guilds: { cache: new Map([[guildRace.id, guildRace]]) } },
+      Date.now() + vbRace.ISOLATE_MS + 1000,
+    );
+    check(
+      "S4 race: hai lượt maybeIsolate song song chỉ tạo 1 role cách ly và giữ nguyên removedRoles",
+      roleCreateCount === 1 &&
+        r1.isolated &&
+        r2.isolated &&
+        removedOrder.length === 1 &&
+        entry?.isolated === undefined &&
+        restoredRoles.includes("r-mod"),
+    );
   }
 
   // ── Bảng module dùng chung ──────────────────────────────────────

@@ -1,6 +1,6 @@
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { v, type ObjectType } from "convex/values";
-import { getUserByToken, canManageGuild, guildAccessibleBy } from "./auth";
+import { getUserByToken, canManageGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
 import { reassembleBackupJsonForRead } from "./backupChunks";
 import { findBackupByRestoreKey, normalizeRestoreKey } from "./backupKeys";
@@ -65,13 +65,12 @@ export const listMine = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return [];
-    const all = await ctx.db.query("guilds").collect();
-    const mine = all.filter((g) => guildAccessibleBy(user, g));
+    const guildIds = [...new Set(user.manageableGuildIds ?? [])];
     const out = [];
-    for (const g of mine) {
+    for (const guildId of guildIds) {
       const backups = await ctx.db
         .query("guildBackups")
-        .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", g.discordId))
+        .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", guildId))
         .order("desc")
         .take(MAX_BACKUPS_PER_GUILD);
       for (const b of backups) {
@@ -232,8 +231,7 @@ export const myRestoreKeys = query({
   handler: async (ctx, { token }) => {
     const user = await getUserByToken(ctx, token);
     if (!user) return [];
-    const mine = new Set(user.manageableGuildIds ?? []);
-    const all = await ctx.db.query("guilds").collect();
+    const guildIds = [...new Set(user.manageableGuildIds ?? [])];
     const out: {
       backupId: string;
       guildId: string;
@@ -241,11 +239,10 @@ export const myRestoreKeys = query({
       restoreKey: string | null;
       createdAt: number;
     }[] = [];
-    for (const g of all) {
-      if (!mine.has(g.discordId)) continue;
+    for (const guildId of guildIds) {
       const backups = await ctx.db
         .query("guildBackups")
-        .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", g.discordId))
+        .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", guildId))
         .order("desc")
         .take(MAX_BACKUPS_PER_GUILD);
       for (const b of backups) {
@@ -635,6 +632,7 @@ export const setAutoBackup = mutation({
       throw new Error("Không có quyền quản lý server này");
     }
     if (!guild.botInGuild) throw new Error("Bot chưa có trong server này");
+    if (!Number.isFinite(days)) throw new Error("Số ngày tự động backup không hợp lệ");
     const next = days <= 0 ? 0 : Math.max(2, Math.min(30, Math.floor(days)));
     await ctx.db.patch(guild._id, {
       backupAutoDays: next,
@@ -738,6 +736,9 @@ export const setRetention = mutation({
       .first();
     if (!guild || !canManageGuild(user, guild)) {
       throw new Error("Không có quyền quản lý server này");
+    }
+    if (!Number.isFinite(keepCount) || !Number.isFinite(keepDays)) {
+      throw new Error("Giá trị lưu trữ backup không hợp lệ");
     }
     // Kẹp về trần cứng (999 → 50, -5 → 2). Trần này là ngân sách storage của
     // hệ thống, không phải hạn mức bán gói — mọi server dùng chung.

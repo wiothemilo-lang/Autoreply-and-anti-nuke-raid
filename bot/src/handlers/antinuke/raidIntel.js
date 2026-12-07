@@ -227,7 +227,6 @@ module.exports = function createAntiNukeLayer({ client, store, ai }) {
       for (const s of suspects) {
         try {
           if (s.id === guild.ownerId || whitelistUsers.has(s.id)) continue;
-          if (isKnownLoggingBot({ id: s.id, username: s.username })) continue;
           const member = await guild.members.fetch(s.id).catch(() => null);
           if (
             member &&

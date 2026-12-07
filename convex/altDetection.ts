@@ -69,10 +69,15 @@ export const updateAltConfig = mutation({
     if (args.altDetectionEnabled !== undefined)
       patch.altDetectionEnabled = args.altDetectionEnabled;
     if (args.vpnBlockEnabled !== undefined) patch.vpnBlockEnabled = args.vpnBlockEnabled;
-    if (args.altMinAgeDays !== undefined)
-      patch.altMinAgeDays = Math.max(1, Math.min(365, args.altMinAgeDays));
-    if (args.altMaxRiskScore !== undefined)
-      patch.altMaxRiskScore = Math.max(10, Math.min(100, args.altMaxRiskScore));
+    if (args.altMinAgeDays !== undefined) {
+      if (!Number.isFinite(args.altMinAgeDays))
+        throw new Error("Tuổi tài khoản tối thiểu không hợp lệ");
+      patch.altMinAgeDays = Math.max(1, Math.min(365, Math.floor(args.altMinAgeDays)));
+    }
+    if (args.altMaxRiskScore !== undefined) {
+      if (!Number.isFinite(args.altMaxRiskScore)) throw new Error("Ngưỡng rủi ro không hợp lệ");
+      patch.altMaxRiskScore = Math.max(10, Math.min(100, Math.floor(args.altMaxRiskScore)));
+    }
     if (args.altPunish !== undefined) patch.altPunish = args.altPunish;
     if (args.altVpnMode !== undefined) patch.altVpnMode = args.altVpnMode;
     if (args.altWhitelistRoles !== undefined) {
@@ -229,7 +234,8 @@ export const getRecentJoins = query({
       .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
       .first();
     if (!guild || !canManageGuild(user, guild)) return [];
-    const limit = Math.min(args.limit ?? 50, 100);
+    const rawLimit = args.limit ?? 50;
+    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(Math.floor(rawLimit), 100)) : 50;
     const joins = await ctx.db
       .query("memberJoins")
       .withIndex("by_guildId_joinedAt", (q) => q.eq("guildId", args.guildId))

@@ -42,11 +42,13 @@ export const recentForGuild = query({
       .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
       .first();
     if (!canManageGuild(user, guild)) return null;
+    const rawLimit = limit ?? 8;
+    const take = Number.isFinite(rawLimit) ? Math.max(1, Math.min(Math.floor(rawLimit), 50)) : 8;
     const events = await ctx.db
       .query("antinukeEvents")
       .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", guildId))
       .order("desc")
-      .take(Math.min(limit ?? 8, 50));
+      .take(take);
     return events.map(EVENT_FIELDS);
   },
 });
@@ -126,11 +128,15 @@ export const heatLeaderboard = query({
     if (!canManageGuild(user, guild)) return null;
     // TRẦN dùng chung (convex/limits.ts). Chặn ở ĐÂY chứ không chỉ ở UI: gọi
     // API trực tiếp với limit lớn cũng bị cắt.
+    const rawLimit = limit ?? 10;
+    const take = Number.isFinite(rawLimit)
+      ? Math.max(1, Math.min(Math.floor(rawLimit), LIMITS.heatTopRows))
+      : 10;
     const rows = await ctx.db
       .query("heatStates")
       .withIndex("by_guildId_heat", (q) => q.eq("guildId", guildId))
       .order("desc")
-      .take(Math.min(limit ?? 10, LIMITS.heatTopRows));
+      .take(take);
     // Trả kèm decay THẬT của guild: client trừ decay từ `updatedAt` và không được
     // đoán bằng mặc định (guild đặt decay 0 sẽ bị hiện nhiệt thấp hơn thực tế).
     const decayPerMin = guild?.heatDecayPerMin ?? HEAT_DEFAULTS.decayPerMin;

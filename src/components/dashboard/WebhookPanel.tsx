@@ -67,8 +67,16 @@ const EMPTY_EMBED: EmbedData = {
 };
 
 function hexToDecimal(hex: string): number {
-  const clean = hex.replace("#", "");
-  return parseInt(clean, 16) || 0;
+  const clean = hex.trim().replace(/^#/, "");
+  const full = /^[0-9a-fA-F]{3}$/.test(clean)
+    ? clean
+        .split("")
+        .map((c) => c + c)
+        .join("")
+    : /^[0-9a-fA-F]{6}$/.test(clean)
+      ? clean
+      : "";
+  return full ? parseInt(full, 16) : 0;
 }
 
 function isValidUrl(url: string): boolean {
@@ -494,7 +502,7 @@ export default function WebhookPanel({ data }: { data: GuildData }) {
               </label>
               <input
                 type="color"
-                value={embed.color}
+                value={/^#[0-9a-fA-F]{6}$/.test(embed.color) ? embed.color : "#111111"}
                 onChange={(e) => updateEmbed({ color: e.target.value })}
                 className="h-8 w-8 cursor-pointer rounded border border-border"
               />

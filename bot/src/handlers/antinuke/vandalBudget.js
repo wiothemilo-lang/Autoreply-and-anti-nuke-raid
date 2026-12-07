@@ -37,6 +37,10 @@ module.exports = function createVandalBudget() {
   const budget = new Map();
   /** guildId -> roleId cách ly (cache, tránh tạo lại mỗi lần) */
   const roleCache = new Map();
+  /** `${guildId}:${userId}` đang trong tiến trình cách ly — chặn race tạo trùng role/mất removedRoles */
+  const isolating = new Set();
+  /** guildId -> Promise<Role> đang tạo role cách ly */
+  const roleCreating = new Map();
 
   /**
    * Ghi 1 hành vi phá hoại của executor. Trả số hành vi đang có trong cửa sổ.
@@ -80,14 +84,23 @@ module.exports = function createVandalBudget() {
       roleCache.set(guild.id, existing.id);
       return existing;
     }
-    const created = await guild.roles.create({
-      name: ISOLATE_ROLE_NAME,
-      color: 0x992d22,
-      permissions: [], // rỗng quyền — mọi đặc quyền role khác không bị ảnh hưởng
-      mentionable: false,
-    });
-    roleCache.set(guild.id, created.id);
-    return created;
+    if (roleCreating.has(guild.id)) return roleCreating.get(guild.id);
+    const creating = guild.roles
+      .create({
+        name: ISOLATE_ROLE_NAME,
+        color: 0x992d22,
+        permissions: [], // rỗng quyền — mọi đặc quyền role khác không bị ảnh hưởng
+        mentionable: false,
+      })
+      .then((created) => {
+        roleCache.set(guild.id, created.id);
+        return created;
+      })
+      .finally(() => {
+        roleCreating.delete(guild.id);
+      });
+    roleCreating.set(guild.id, creating);
+    return creating;
   }
 
   /**
@@ -116,6 +129,10 @@ module.exports = function createVandalBudget() {
     if (entry?.isolated && entry.isolated.until > Date.now()) {
       return { ...result, isolated: true, reason: "đang cách ly", until: entry.isolated.until };
     }
+    if (isolating.has(key)) {
+      return { ...result, isolated: true, reason: "đang cách ly" };
+    }
+    isolating.add(key);
     try {
       const role = await ensureIsolateRole(guild);
       await member.roles.add(role.id, "[Protogon] Vượt ngân sách phá hoại tích lũy");
@@ -164,6 +181,8 @@ module.exports = function createVandalBudget() {
       return { ...result, isolated: true, roleId: role.id, removedRoles, until };
     } catch (e) {
       return { ...result, isolated: false, reason: `không cách ly được: ${e?.message || e}` };
+    } finally {
+      isolating.delete(key);
     }
   }
 
@@ -225,6 +244,8 @@ module.exports = function createVandalBudget() {
   function reset() {
     budget.clear();
     roleCache.clear();
+    isolating.clear();
+    roleCreating.clear();
   }
 
   return {

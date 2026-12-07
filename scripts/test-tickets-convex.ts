@@ -1743,6 +1743,63 @@ const throws = async (fn: () => Promise<unknown>) => {
     check("tổng đúng 4 job (không thừa/thiếu)", jobs.length === 4, `nhận ${jobs.length}`);
   }
 
+  // ── botCloseTicket(status="locked") giữ nguyên người đóng/lý do/closedAt gốc ──
+  {
+    const e = makeCtx();
+    const closedAtOrig = Date.now() - 86_400_000;
+    e.tickets.push({
+      _id: "t-lock-keep",
+      guildId: "g1",
+      channelId: "ch-lock",
+      number: 99,
+      kind: "support",
+      openerId: "u1",
+      openerName: "User",
+      status: "closed",
+      closedById: "mod-1",
+      closedByName: "Mod One",
+      closeReason: "Đã xử lý xong",
+      closedAt: closedAtOrig,
+      createdAt: closedAtOrig - 3_600_000,
+    });
+    await botCloseH(e.ctx, {
+      botKey: BOT_KEY,
+      guildId: "g1",
+      ticketId: "t-lock-keep",
+      status: "locked",
+    });
+    const locked = e.tickets.find((r: any) => r._id === "t-lock-keep");
+    check(
+      "botCloseTicket(locked) giữ nguyên closedById/closedByName/closeReason/closedAt",
+      locked?.status === "locked" &&
+        locked?.closedById === "mod-1" &&
+        locked?.closedByName === "Mod One" &&
+        locked?.closeReason === "Đã xử lý xong" &&
+        locked?.closedAt === closedAtOrig,
+    );
+  }
+
+  // ── updateSettings xoá ticketPanelChannelId cùng lúc sửa tiêu đề không được đặt ticketSendPanel: true ──
+  {
+    const { ctx, guild: gAfter } = settingsCtx({
+      botInGuild: true,
+      ticketEnabled: true,
+      ticketPanelChannelId: "123456789012345678",
+      ticketOpenPanelTitle: "Cũ",
+      ticketSendPanel: true,
+    });
+    await updateH(ctx, {
+      token: "tok",
+      guildId: "server-1",
+      ticketPanelChannelId: "",
+      ticketOpenPanelTitle: "Mới",
+    });
+    check(
+      "updateSettings: xoá kênh panel không đặt ticketSendPanel=true và tự dọn cờ cũ",
+      gAfter?.ticketPanelChannelId === undefined && gAfter?.ticketSendPanel === false,
+    );
+  }
+
   console.log(`\nKết quả tickets-convex: ${pass} PASS, ${fail} FAIL`);
   process.exit(fail === 0 ? 0 : 1);
 })();

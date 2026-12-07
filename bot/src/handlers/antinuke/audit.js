@@ -161,7 +161,7 @@ module.exports = function createAntiNukeLayer({ client, store, heat, state, core
       guild,
       module: "massMessageDelete",
       eventType: AuditLogEvent.MessageBulkDelete,
-      targetId: null,
+      targetId: messages.first()?.channelId ?? null,
       describeTarget: `Xóa ${messages.size} tin nhắn trong kênh <#${messages.first()?.channelId ?? "?"}>`,
     });
   }

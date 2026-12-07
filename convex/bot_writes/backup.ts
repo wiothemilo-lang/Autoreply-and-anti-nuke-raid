@@ -247,6 +247,7 @@ export async function botSetAutoBackupHandler(
     .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
     .first();
   if (!guild) throw new Error("Server chưa được đồng bộ");
+  if (!Number.isFinite(days)) throw new Error("Số ngày tự động backup không hợp lệ");
   const next = days <= 0 ? 0 : Math.max(2, Math.min(30, Math.floor(days)));
   await ctx.db.patch(guild._id, {
     backupAutoDays: next,

@@ -193,8 +193,14 @@ module.exports = {
   }
 
   // entry executor: user object (như Discord audit log) — không phải member
-  function makeExecutorUser(id, { bot = false, username = id + "-name" } = {}) {
-    return { id, bot, username, tag: username + "#0001", flags: { has: () => false } };
+  function makeExecutorUser(id, { bot = false, username = id + "-name", verified = false } = {}) {
+    return {
+      id,
+      bot,
+      username,
+      tag: username + "#0001",
+      flags: { has: (f) => verified && f === 1n << 16n },
+    };
   }
 
   function makeGuild(id, membersList = [], auditEntries = []) {
@@ -469,7 +475,7 @@ module.exports = {
     configs.set(gid, baseConfig());
     client.guilds.cache.set(gid, guild);
     const entry = {
-      executor: makeExecutorUser("carl-1", { username: "Carl-bot", bot: true }),
+      executor: makeExecutorUser("carl-1", { username: "Carl-bot", bot: true, verified: true }),
       target: { id: "v" },
       changes: [],
     };
@@ -479,6 +485,30 @@ module.exports = {
     check(
       "Carl-bot ban bot spam → không bị coi là nuke",
       calls.memberBans.length === 0 && calls.events.length === 0,
+    );
+  }
+
+  // ── 3a2. BOT chưa xác minh mạo danh Carl-bot KHÔNG được miễn ──
+  {
+    clear();
+    const gid = "g-carl-unverified";
+    const fakeBot = makeMember("fake-carl-bot", { bot: true, joinedDaysAgo: 0 });
+    const guild = makeGuild(gid, [fakeBot]);
+    configs.set(gid, baseConfig());
+    client.guilds.cache.set(gid, guild);
+    const entry = {
+      executor: makeExecutorUser("fake-carl-bot", {
+        username: "Carl-bot",
+        bot: true,
+        verified: false,
+      }),
+      target: { id: "v" },
+      changes: [],
+    };
+    await audit.handleAuditEntry(entry, guild, "massBan", "x");
+    check(
+      "bot chưa xác minh mạo danh Carl-bot → phạt ngay lập tức",
+      calls.memberBans.includes("fake-carl-bot") && calls.events.length === 1,
     );
   }
 
@@ -571,7 +601,7 @@ module.exports = {
     client.guilds.cache.set(gid, guild);
     guild.fetchAuditLogs = async () => ({
       entries: (() => {
-        const arr = [{ executor: makeExecutorUser("bulk-raider"), target: null }];
+        const arr = [{ executor: makeExecutorUser("bulk-raider"), target: { id: "ch-1" } }];
         arr.first = () => arr[0];
         arr.find = Array.prototype.find.bind(arr);
         return arr;
@@ -1094,16 +1124,22 @@ module.exports = {
       _exec: executor,
     });
     // auditExecutor dùng auditLookup — nạp executor qua fetchAuditLogs
-    const setExec = (id, bot = false) => {
+    const setExec = (id, bot = false, verified = false) => {
+      const exec = {
+        id,
+        username: id,
+        bot,
+        flags: { has: (f) => verified && f === 1n << 16n },
+      };
       guild.fetchAuditLogs = async () => ({
         entries: {
-          first: () => ({ id: "e1", executor: { id, username: id, bot } }),
-          find: () => ({ id: "e1", executor: { id, username: id, bot } }),
+          first: () => ({ id: "e1", executor: exec }),
+          find: () => ({ id: "e1", executor: exec }),
         },
       });
     };
-    const run = async (id, bot = false) => {
-      setExec(id, bot);
+    const run = async (id, bot = false, verified = false) => {
+      setExec(id, bot, verified);
       await audit.handleAttributeEvent(mk());
       await new Promise((r) => setImmediate(r));
     };
@@ -1113,8 +1149,8 @@ module.exports = {
     // Whitelist toàn cục
     await run("white-1");
     check("attr: whitelist toàn cục → bỏ qua", calls.events.length === 0);
-    // Bot logging hợp pháp (phải là BOT thật + đúng tên trong danh sách)
-    await run("Carl-bot", true);
+    // Bot logging hợp pháp (phải là BOT thật + có tick VerifiedBot + đúng tên trong danh sách)
+    await run("Carl-bot", true, true);
     check("attr: bot logging (Carl-bot) → bỏ qua", calls.events.length === 0);
     // Không tra được executor → im lặng, không vỡ
     guild.fetchAuditLogs = async () => ({ entries: { first: () => null, find: () => null } });

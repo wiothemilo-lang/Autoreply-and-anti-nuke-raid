@@ -129,8 +129,8 @@ export function ModuleNumber({
         // Ô trống: Number("") === 0 sẽ tự ghi 0 (tắt decay/warn strike) nếu không chặn.
         if (v.trim() === "") return;
         const n = Number(v);
-        // Ngoài miền → không commit; effect trên tự đồng bộ lại giá trị server.
-        if (Number.isNaN(n) || n < min || (max !== undefined && n > max)) return;
+        // Ngoài miền hoặc không hữu hạn (NaN/Infinity) → không commit; effect trên tự đồng bộ lại giá trị server.
+        if (!Number.isFinite(n) || n < min || (max !== undefined && n > max)) return;
         const rounded = Math.round(n);
         if (rounded === value) return;
         onCommit(rounded);
@@ -280,6 +280,7 @@ export default function ModuleCard({
               <ModuleNumber
                 value={config.threshold}
                 min={1}
+                max={100}
                 onCommit={(n) => patchModule(module, { threshold: n })}
                 className="h-8 max-sm:h-10 max-sm:text-base"
               />

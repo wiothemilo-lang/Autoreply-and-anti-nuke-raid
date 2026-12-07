@@ -195,6 +195,7 @@ async function resolveAttachment(att, index) {
       for (let hop = 0; hop < 4; hop++) {
         res = await fetch(target, { signal: ctrl.signal, redirect: "manual" });
         if (res.status >= 300 && res.status < 400) {
+          res.body?.cancel?.().catch(() => {});
           const loc = res.headers.get("location");
           if (!loc) return null;
           target = await assertSafeRemoteUrl(new URL(loc, target).href);
@@ -202,10 +203,37 @@ async function resolveAttachment(att, index) {
         }
         break;
       }
-      if (!res || !res.ok) return null;
+      if (!res || !res.ok) {
+        res?.body?.cancel?.().catch(() => {});
+        return null;
+      }
       const len = Number(res.headers.get("content-length") || 0);
-      if (len > MAX_MEDIA_BYTES) return null;
-      const buf = Buffer.from(await res.arrayBuffer());
+      if (len > MAX_MEDIA_BYTES) {
+        res.body?.cancel?.().catch(() => {});
+        return null;
+      }
+      let buf;
+      if (res.body && typeof res.body.getReader === "function") {
+        // Đọc theo từng chunk và huỷ ngay khi vượt trần — chống server trả
+        // chunked không có Content-Length bơm hàng trăm MB làm OOM bot.
+        const reader = res.body.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!value) continue;
+          total += value.byteLength;
+          if (total > MAX_MEDIA_BYTES) {
+            reader.cancel().catch(() => {});
+            return null;
+          }
+          chunks.push(Buffer.from(value.buffer, value.byteOffset, value.byteLength));
+        }
+        buf = Buffer.concat(chunks, total);
+      } else {
+        buf = Buffer.from(await res.arrayBuffer());
+      }
       if (!buf.length || buf.length > MAX_MEDIA_BYTES) return null;
       return { attachment: buf, name: nameFromUrl(s) || `media-${index}.bin` };
     } finally {
