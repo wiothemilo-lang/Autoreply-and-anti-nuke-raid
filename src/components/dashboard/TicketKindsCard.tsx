@@ -15,8 +15,6 @@ import type { GuildData } from "../../lib/types";
 import { getSessionToken } from "../../lib/discord";
 import { translate } from "../../lib/i18n";
 
-const TOKEN = () => getSessionToken();
-
 /** 1 loại ticket tuỳ chỉnh (đã chuẩn hoá phía Convex). */
 type Kind = {
   key: string;
@@ -112,7 +110,7 @@ export default function TicketKindsCard({
   const setKindEnabled = useMutation(api.ticketKinds.setKindEnabled);
   const swapKindOrder = useMutation(api.ticketKinds.swapKindOrder);
   const kinds = useQuery(api.ticketKinds.listKinds, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: g.discordId,
   });
 
@@ -164,7 +162,7 @@ export default function TicketKindsCard({
     setSaving(true);
     try {
       await saveKind({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: g.discordId,
         key: form.key.trim().toLowerCase(),
         label: form.label.trim(),
@@ -197,7 +195,7 @@ export default function TicketKindsCard({
 
   async function toggle(k: Kind, enabled: boolean): Promise<boolean> {
     try {
-      await setKindEnabled({ token: TOKEN(), guildId: g.discordId, key: k.key, enabled });
+      await setKindEnabled({ token: getSessionToken(), guildId: g.discordId, key: k.key, enabled });
       return true;
     } catch (e) {
       toastConvexError(e, translate("Lưu thất bại"));
@@ -210,7 +208,7 @@ export default function TicketKindsCard({
     if (!other) return;
     try {
       await swapKindOrder({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: g.discordId,
         keyA: list[index].key,
         keyB: other.key,
@@ -222,7 +220,7 @@ export default function TicketKindsCard({
 
   async function handleDelete(k: Kind) {
     try {
-      await removeKind({ token: TOKEN(), guildId: g.discordId, key: k.key });
+      await removeKind({ token: getSessionToken(), guildId: g.discordId, key: k.key });
       toast.success(translate('Đã xoá loại ticket "{p0}"', { p0: k.label }));
     } catch (e) {
       toastConvexError(e, translate("Lưu thất bại"));

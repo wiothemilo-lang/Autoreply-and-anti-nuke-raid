@@ -16,6 +16,7 @@
  */
 
 import { hmacSha256Hex, sha256Hex } from "./sha256";
+import { normalizeIpToken, parseIpv4 } from "./clientIp";
 
 /** Số byte token verify — 256 bit, đủ chống đoán. */
 export const VERIFY_TOKEN_BYTES = 32;
@@ -82,18 +83,12 @@ export function hashVerifyToken(token: string): string {
  * Trả "" nếu rỗng/quá dài — caller coi là IP không hợp lệ.
  */
 export function normalizeIp(raw: string | null | undefined): string {
-  let ip = String(raw ?? "").trim();
-  if (!ip || ip.length > 64) return "";
-  if (ip.startsWith("[")) {
-    const end = ip.indexOf("]");
-    if (end < 0) return "";
-    ip = ip.slice(1, end);
-  } else if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(ip)) {
-    ip = ip.slice(0, ip.indexOf(":"));
-  }
-  const zone = ip.indexOf("%");
-  if (zone >= 0) ip = ip.slice(0, zone);
-  return ip.trim().toLowerCase();
+  return normalizeIpToken(raw).toLowerCase();
+}
+
+/** Chuẩn hoá đầu vào hex 64 — chặn rác chèn vào index trước khi tốn read. */
+export function isHex64(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
 }
 
 /** Hash IP theo từng guild — dùng cho ipBans và hiển thị quản trị. */
@@ -113,20 +108,6 @@ export function signalHash(secret: string, kind: string, value: string): string 
   const v = String(value ?? "").trim();
   if (!v) throw new Error("Tín hiệu rỗng");
   return hmacSha256Hex(secret, `signal::${kind}::${v}`);
-}
-
-/** Parse IPv4 → 4 số; null nếu sai dạng. */
-function parseIpv4(ip: string): number[] | null {
-  const parts = ip.split(".");
-  if (parts.length !== 4) return null;
-  const out: number[] = [];
-  for (const part of parts) {
-    if (!/^\d{1,3}$/.test(part)) return null;
-    const n = Number(part);
-    if (n > 255) return null;
-    out.push(n);
-  }
-  return out;
 }
 
 /** IPv4 thuộc CGNAT 100.64.0.0/10 — hàng nghìn người dùng chung một IP. */

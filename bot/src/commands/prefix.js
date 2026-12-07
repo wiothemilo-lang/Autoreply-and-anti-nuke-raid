@@ -23,6 +23,7 @@ const {
 const { isLocked, markLocked, unlockGuild } = require("../lockdown");
 const { emojiKeyOf } = require("../handlers/hidden");
 const { parsePairs } = require("../handlers/interactionCmdCommunity");
+const { buildHealthEmbed } = require("../handlers/interactionCommon");
 const { verifyBackup, formatVerifyReport } = require("../backupAudit");
 const { reportInteractive } = require("../handlers/incidentReport");
 const researchHandlers = require("../handlers/researchCommands");
@@ -137,52 +138,7 @@ async function handleHealth(client, message, _args, config) {
     return message.reply("⚠️ Lệnh này dành cho mod/admin.");
   }
   const stats = typeof ai.aiStats === "function" ? ai.aiStats() : null;
-  const embed = new EmbedBuilder()
-    .setColor(Colors.Aqua)
-    .setTitle("🩺 Sức khỏe Protogon")
-    .setDescription(`WebSocket: **${ws}ms**`);
-  if (!stats) {
-    embed.addFields({ name: "AI", value: "không có dữ liệu (bản bot cũ)", inline: false });
-  } else if (!stats.available) {
-    embed.addFields({
-      name: "AI",
-      value:
-        "⚠️ Chưa cấu hình key nào — bot chạy theo điểm nghi vấn deterministic (an toàn, không AI)",
-      inline: false,
-    });
-  } else {
-    embed.addFields(
-      {
-        name: "Providers",
-        value: stats.providers
-          .map((p) => `• ${p.label} (${p.model})${p.inCooldown ? " ⚠️ cooldown" : " ✅"}`)
-          .join("\n")
-          .slice(0, 1024),
-        inline: false,
-      },
-      {
-        name: "Hoạt động",
-        value: `Cache verdict: **${stats.verdictCacheSize}** mục · Gọi/phút: **${stats.callsLastMinute}** · Đang chạy: **${stats.inFlight}**`,
-        inline: false,
-      },
-    );
-    if (stats.verdictsLastHour) {
-      const v = stats.verdictsLastHour;
-      embed.addFields({
-        name: "Verdict 1 giờ qua",
-        value: `Raid: **${v.raid ?? 0}** · Cá nhân: **${v.individual ?? 0}** · Benign: **${v.benign ?? 0}** · Lỗi/offline: **${v.offline ?? 0}** · Từ cache: **${v.cache ?? 0}**`,
-        inline: false,
-      });
-    }
-    if (stats.misfire) {
-      const m = stats.misfire;
-      embed.addFields({
-        name: "Phạt nhầm đã xác nhận",
-        value: `Phạt nhầm 7 ngày (mod gỡ): **${m.misfires7d}**${m.misfires7d >= 5 ? " ⚠️ AI đang tự siết độ tin cậy" : ""}`,
-        inline: false,
-      });
-    }
-  }
+  const embed = buildHealthEmbed(ws, stats, { compactCooldown: true });
   return message.reply({ embeds: [embed] });
 }
 
@@ -483,24 +439,35 @@ async function handlePurge(client, message, args, config, store) {
   }
 }
 
-async function handleKick(client, message, args, config, store) {
+/** Khung lệnh mod 1 mục tiêu (kick/untimeout/unban/unwarn) để tránh lặp try/catch & kiểm quyền. */
+async function runSimpleModAction(message, args, config, { pick, usage, errLabel, run }) {
   if (!canMod(message, config)) return needPerm(message.channel);
-  const member = message.mentions.members.first();
-  if (!member) return message.reply("Tag thành viên cần kick: `!kick @user [lý do]`");
+  const target = pick(message);
+  if (!target) return message.reply(usage);
   const reason = args.slice(1).join(" ").trim() || undefined;
   try {
-    const out = await kickMember({
-      guild: message.guild,
-      member,
-      executor: message.author,
-      reason,
-      guildConfig: config,
-      store,
-    });
+    const out = await run(target, reason);
     return message.reply(`✅ ${out}`);
   } catch (e) {
-    return message.reply(`❌ Không thể kick: ${e.message}`);
+    return message.reply(`❌ Không thể ${errLabel}: ${e.message}`);
   }
+}
+
+async function handleKick(client, message, args, config, store) {
+  return runSimpleModAction(message, args, config, {
+    pick: (m) => m.mentions.members.first(),
+    usage: "Tag thành viên cần kick: `!kick @user [lý do]`",
+    errLabel: "kick",
+    run: (member, reason) =>
+      kickMember({
+        guild: message.guild,
+        member,
+        executor: message.author,
+        reason,
+        guildConfig: config,
+        store,
+      }),
+  });
 }
 
 async function handleBan(client, message, args, config, store) {
@@ -528,64 +495,55 @@ async function handleBan(client, message, args, config, store) {
 }
 
 async function handleUntimeout(client, message, args, config, store) {
-  if (!canMod(message, config)) return needPerm(message.channel);
-  const member = message.mentions.members.first();
-  if (!member) return message.reply("Tag thành viên cần gỡ timeout: `!untimeout @user [lý do]`");
-  const reason = args.slice(1).join(" ").trim() || undefined;
-  try {
-    const out = await untimeoutMember({
-      guild: message.guild,
-      member,
-      executor: message.author,
-      reason,
-      guildConfig: config,
-      store,
-    });
-    return message.reply(`✅ ${out}`);
-  } catch (e) {
-    return message.reply(`❌ Không thể gỡ timeout: ${e.message}`);
-  }
+  return runSimpleModAction(message, args, config, {
+    pick: (m) => m.mentions.members.first(),
+    usage: "Tag thành viên cần gỡ timeout: `!untimeout @user [lý do]`",
+    errLabel: "gỡ timeout",
+    run: (member, reason) =>
+      untimeoutMember({
+        guild: message.guild,
+        member,
+        executor: message.author,
+        reason,
+        guildConfig: config,
+        store,
+      }),
+  });
 }
 
 async function handleUnban(client, message, args, config, store) {
-  if (!canMod(message, config)) return needPerm(message.channel);
-  const user = message.mentions.users.first();
-  if (!user) return message.reply("Tag thành viên cần gỡ ban: `!unban @user [lý do]`");
-  const reason = args.slice(1).join(" ").trim() || undefined;
-  try {
-    const out = await unbanMember({
-      guild: message.guild,
-      userId: user.id,
-      executor: message.author,
-      reason,
-      guildConfig: config,
-      store,
-    });
-    return message.reply(`✅ ${out}`);
-  } catch (e) {
-    return message.reply(`❌ Không thể gỡ ban: ${e.message}`);
-  }
+  return runSimpleModAction(message, args, config, {
+    pick: (m) => m.mentions.users.first(),
+    usage: "Tag thành viên cần gỡ ban: `!unban @user [lý do]`",
+    errLabel: "gỡ ban",
+    run: (user, reason) =>
+      unbanMember({
+        guild: message.guild,
+        userId: user.id,
+        executor: message.author,
+        reason,
+        guildConfig: config,
+        store,
+      }),
+  });
 }
 
 async function handleUnwarn(client, message, args, config, store, heat) {
-  if (!canMod(message, config)) return needPerm(message.channel);
-  const user = message.mentions.users.first();
-  if (!user) return message.reply("Tag thành viên cần gỡ warn: `!unwarn @user [lý do]`");
-  const reason = args.slice(1).join(" ").trim() || undefined;
-  try {
-    const out = await unwarnMember({
-      guild: message.guild,
-      userId: user.id,
-      heat,
-      executor: message.author,
-      reason,
-      guildConfig: config,
-      store,
-    });
-    return message.reply(`✅ ${out}`);
-  } catch (e) {
-    return message.reply(`❌ Không thể gỡ warn: ${e.message}`);
-  }
+  return runSimpleModAction(message, args, config, {
+    pick: (m) => m.mentions.users.first(),
+    usage: "Tag thành viên cần gỡ warn: `!unwarn @user [lý do]`",
+    errLabel: "gỡ warn",
+    run: (user, reason) =>
+      unwarnMember({
+        guild: message.guild,
+        userId: user.id,
+        heat,
+        executor: message.author,
+        reason,
+        guildConfig: config,
+        store,
+      }),
+  });
 }
 
 async function handleGiveaway(client, message, args, config, store) {

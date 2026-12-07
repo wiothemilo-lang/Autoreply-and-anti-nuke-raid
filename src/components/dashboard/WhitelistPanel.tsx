@@ -9,11 +9,10 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { MultiSelect } from "../ui/multi-select";
 import type { GuildData } from "../../lib/types";
-import { getSessionToken } from "../../lib/discord";
+import { filterAssignableRoles, getSessionToken } from "../../lib/discord";
 import { useUnsavedChanges } from "../../lib/useUnsavedChanges";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 /**
  * Whitelist của RIÊNG server này — chọn người dùng (ID Discord) hoặc role để được
@@ -40,16 +39,10 @@ export default function WhitelistPanel({ data }: { data: GuildData }) {
       JSON.stringify(whitelistUsers) !== JSON.stringify(data.guild.whitelistUsers),
   );
 
-  /**
-   * Hai danh sách này là BẢN NHÁP cục bộ — chỉ lên server khi bấm "Lưu". Bấm
-   * sang panel khác phải hỏi trước, nếu không người dùng mất sạch thay đổi mà
-   * không hiểu vì sao (xem lib/useUnsavedChanges.ts + GuildPage.confirmLeave).
-   * Ô nhập ID chỉ là con trỏ nhập liệu nên không tính vào "bẩn".
-   */
-
-  const roleOptions = data.roles
-    .filter((r) => r.name !== "@everyone")
-    .map((r) => ({ value: r.roleId, label: r.name }));
+  const roleOptions = filterAssignableRoles(data.roles).map((r) => ({
+    value: r.roleId,
+    label: r.name,
+  }));
 
   function addUserIds(raw: string) {
     const ids = raw
@@ -77,7 +70,7 @@ export default function WhitelistPanel({ data }: { data: GuildData }) {
     setSaving(true);
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         whitelistUsers,
         whitelistRoles,

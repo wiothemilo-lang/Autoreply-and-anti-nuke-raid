@@ -3,15 +3,17 @@ import type { MutationCtx } from "../_generated/server";
 
 declare const process: { env: { DASHBOARD_URL?: string; OAUTH_REDIRECT_URI?: string } };
 
+export const DEFAULT_DASHBOARD_ORIGINS = [
+  "https://protogon.freebuff.app",
+  "https://www.protogon.freebuff.app",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:8080",
+  "http://127.0.0.1:8080",
+] as const;
+
 export function dashboardUploadOrigins(): string[] {
-  const origins = [
-    "https://protogon.freebuff.app",
-    "https://www.protogon.freebuff.app",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:8080",
-    "http://127.0.0.1:8080",
-  ];
+  const origins: string[] = [...DEFAULT_DASHBOARD_ORIGINS];
   const configured = process.env.DASHBOARD_URL || process.env.OAUTH_REDIRECT_URI;
   if (configured) {
     try {

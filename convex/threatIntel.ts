@@ -1,7 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getUserByToken } from "./auth";
-import { getBotStatus, isBotAdminUser } from "./hidden";
+import { cleanControlChars as clean, getBotStatus, isBotAdminUser } from "./hidden";
 import { requireBotKeyStrict } from "./botAuth";
 
 /**
@@ -16,13 +16,6 @@ import { requireBotKeyStrict } from "./botAuth";
  *  - Ambient learning: mọi vụ raid thật AI đã phân loại → từ khóa được khai thác
  *    mà không tốn thêm token nào.
  */
-
-/** Làm sạch text: giới hạn độ dài, bỏ ký tự điều khiển. */
-const clean = (s: string | undefined, max = 200) =>
-  String(s ?? "")
-    .replace(/[\u0000-\u001F\u007F]/g, " ")
-    .trim()
-    .slice(0, max);
 
 const cleanArray = (arr: string[] | undefined, max = 40) =>
   (arr ?? [])
@@ -85,28 +78,14 @@ export const setResearchSettings = mutation({
     const user = await getUserByToken(ctx, token);
     if (!user) throw new Error("Vui lòng đăng nhập");
     const status = await getBotStatus(ctx);
-    if (!isBotAdminUser(user, status)) {
+    if (!status || !isBotAdminUser(user, status)) {
       throw new Error("Chỉ chủ bot hoặc quản trị viên nhóm mới được đổi cài đặt Threat Intel 🔒");
     }
     const patch: Record<string, unknown> = {};
     if (enabled !== undefined) patch.threatResearchEnabled = enabled;
     if (aiWeeklyEnabled !== undefined) patch.threatResearchAiWeekly = aiWeeklyEnabled;
     if (notifyEnabled !== undefined) patch.researchNotifyEnabled = notifyEnabled;
-    if (status) {
-      await ctx.db.patch(status._id, patch);
-    } else {
-      const now = Date.now();
-      await ctx.db.insert("botStatus", {
-        kind: "status",
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        ...patch,
-      });
-    }
+    await ctx.db.patch(status._id, patch);
     return { ok: true };
   },
 });
@@ -132,12 +111,11 @@ export const botSetResearchRun = mutation({
   handler: async (ctx, args) => {
     // CHỈ bot được ghi intel: kẻ ngoài gọi công khai sẽ ĐỘC intel (giả từ khóa
     // scam → bot lọc nhầm thành viên thật = đầu độc dữ liệu) + đốt hạn mức ghi.
-    await requireBotKeyStrict(ctx, args.botKey);
-    const status = await getBotStatus(ctx);
+    const status = await requireBotKeyStrict(ctx, args.botKey);
     const now = Date.now();
     // Hợp nhất từ khóa: giữ tối đa 60 keywords + 40 phrases, ưu tiên mới nhất.
-    const oldKeywords = status?.threatKeywords ?? [];
-    const oldPhrases = status?.threatScamPhrases ?? [];
+    const oldKeywords = status.threatKeywords ?? [];
+    const oldPhrases = status.threatScamPhrases ?? [];
     const merge = (oldArr: string[], newArr: string[], cap: number) => {
       const seen = new Set<string>();
       const out: string[] = [];
@@ -171,20 +149,7 @@ export const botSetResearchRun = mutation({
     // Lượt chạy THÀNH CÔNG → xóa lỗi lượt trước (nếu có).
     patch.threatResearchLastError = undefined;
     patch.threatResearchLastErrorAt = undefined;
-    if (status) {
-      await ctx.db.patch(status._id, patch);
-    } else {
-      await ctx.db.insert("botStatus", {
-        kind: "status",
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        ...patch,
-      });
-    }
+    await ctx.db.patch(status._id, patch);
     // Ghi lịch sử học (bảng researchRuns) — 1 row/lượt, tự dọn giữ 50 row mới.
     await ctx.db.insert("researchRuns", {
       trigger: args.trigger === "manual" ? "manual" : "auto",

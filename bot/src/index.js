@@ -195,19 +195,9 @@ client.once("clientReady", async () => {
 
   // Bot owner detection
   try {
-    const app = await client.application.fetch();
-    const owner = app?.owner;
-    const ownerId = owner?.ownerId || (/^\d{15,20}$/.test(owner?.id || "") ? owner.id : null);
-    if (ownerId) {
-      let ownerName, ownerAvatarUrl;
-      try {
-        const ownerUser = await client.users.fetch(ownerId).catch(() => null);
-        if (ownerUser) {
-          ownerName = ownerUser.username;
-          ownerAvatarUrl = ownerUser.displayAvatarURL({ size: 256, extension: "png" });
-        }
-      } catch {}
-      await store.client.mutation("hidden:botSetOwner", { ownerId, ownerName, ownerAvatarUrl });
+    const info = await guildSync.fetchBotOwnerInfo(client);
+    if (info) {
+      await store.client.mutation("hidden:botSetOwner", info);
     }
   } catch (e) {
     console.error("[owner]", e.message);

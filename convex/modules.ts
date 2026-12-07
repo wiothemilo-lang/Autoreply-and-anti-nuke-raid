@@ -322,3 +322,37 @@ export type AntiNukeModuleKey = (typeof ANTI_NUKE_MODULES)[number]["module"];
 export function isAntiNukeModule(name: string): name is AntiNukeModuleKey {
   return ANTI_NUKE_MODULES.some((m) => m.module === name);
 }
+
+/** Hành động hợp lệ của module: hình phạt thành viên + dọn tin nhắn. */
+export const ALLOWED_ANTINUKE_ACTIONS = [
+  "warn",
+  "kick",
+  "ban",
+  "timeout",
+  "deleteMessages",
+  "purgeMessages",
+] as const;
+
+export const ANTINUKE_ACTION_STRENGTH: Record<string, number> = {
+  warn: 1,
+  timeout: 2,
+  kick: 3,
+  ban: 4,
+};
+
+/** Lọc + chuẩn hóa danh sách hành động, trả về hình phạt mạnh nhất. */
+export function normalizeAntinukeActions(raw: string[] | undefined): {
+  actions: string[];
+  strongest: "warn" | "kick" | "ban" | "timeout";
+} {
+  const actions = [
+    ...new Set(
+      (raw ?? []).filter((a) => (ALLOWED_ANTINUKE_ACTIONS as readonly string[]).includes(a)),
+    ),
+  ].slice(0, 6);
+  const member = actions
+    .filter((a) => ANTINUKE_ACTION_STRENGTH[a] != null)
+    .sort((a, b) => ANTINUKE_ACTION_STRENGTH[b] - ANTINUKE_ACTION_STRENGTH[a]);
+  const strongest = (member[0] ?? "warn") as "warn" | "kick" | "ban" | "timeout";
+  return { actions, strongest };
+}

@@ -26,7 +26,6 @@ import type { GuildData } from "../../lib/types";
 import { getSessionToken } from "../../lib/discord";
 
 import { dateLocale, translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 /* ======================== Types ======================== */
 
@@ -219,7 +218,7 @@ function EmbedPreview({ embed }: { embed: EmbedData }) {
 /* ======================== Main Component ======================== */
 
 export default function WebhookPanel({ data }: { data: GuildData }) {
-  const token = TOKEN();
+  const token = getSessionToken();
   const g = data.guild;
   const defaultWhQuery = useQuery(api.webhooks.getGuildWebhooks, { token, guildId: g.discordId });
   const toggleDefaultWebhook = useMutation(api.webhooks.toggleDefaultWebhook);

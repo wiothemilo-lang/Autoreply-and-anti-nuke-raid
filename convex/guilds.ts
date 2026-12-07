@@ -1,8 +1,14 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild, listBotGuildsForUser } from "./auth";
+import {
+  getUserByToken,
+  canManageGuild,
+  getManagedGuild,
+  requireManagedGuild,
+  listBotGuildsForUser,
+} from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
-import { hiddenPasswordIsSet, isBotOwnerUser } from "./hidden";
+import { getBotStatus, hiddenPasswordIsSet, isBotOwnerUser } from "./hidden";
 import { clampReportMinEvents, clampReportMinIntervalMinutes } from "./reports";
 import { loadTicketKinds } from "./ticketKinds";
 import {
@@ -110,13 +116,9 @@ export const listMine = query({
 export const getGuild = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    if (!user) return null;
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return null;
+    const { user, guild } = managed;
     const modules = await ctx.db
       .query("antinukeModules")
       .withIndex("by_guildId", (q) => q.eq("guildId", guildId))
@@ -137,10 +139,7 @@ export const getGuild = query({
     const decayPerMin = guild.heatDecayPerMin ?? HEAT_DEFAULTS.decayPerMin;
     const heatStates = await loadHeatStates(ctx, guildId, decayPerMin);
     const safetyPercent = Math.max(0, Math.min(100, 100 - (heatStates[0]?.heat ?? 0)));
-    const botStatus = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const botStatus = await getBotStatus(ctx);
     const ownerDiscordId = botStatus?.ownerDiscordId;
     const isBotOwner = isBotOwnerUser(user, botStatus);
     // Tính năng CHỈ chủ bot dùng — manager thường không cần đọc. Trước đây 3
@@ -766,13 +765,7 @@ export const updateLockdown = mutation({
     minutes: v.optional(v.number()),
   },
   handler: async (ctx, { token, guildId, enabled, minutes }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild))
-      throw new Error("Không có quyền quản lý server này");
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     // settingsChangedAt: bot đọc lockdownEnabled/lockdownMinutes từ bundle cache
     // (TTL 90 phút) — thiếu tín hiệu thì bật/tắt "khóa kênh khi raid" phải chờ
     // tới 90 phút mới có tác dụng (cùng lớp bug welcome/goodbye 23/09).
@@ -794,14 +787,7 @@ export const updateLockdown = mutation({
 export const resetHeat = mutation({
   args: { token: v.string(), guildId: v.string(), userId: v.optional(v.string()) },
   handler: async (ctx, { token, guildId, userId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) {
-      throw new Error("Không có quyền quản lý server này");
-    }
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     // Có userId → tra đúng 1 document qua index; trước đây vẫn collect TOÀN BỘ
     // heatStates của guild rồi `continue` từng dòng (đọc H document cho 1 xoá).
     const states = userId
@@ -833,13 +819,7 @@ export const resetHeat = mutation({
 export const requestUnlock = mutation({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild))
-      throw new Error("Không có quyền quản lý server này");
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     // settingsChangedAt: bot chỉ thấy lockdownRequested qua bundle cache. Khi
     // đang khóa thì TTL tự ngắn (lockdownUntil tương lai), nhưng ca "khóa đã hết
     // hạn mà kênh chưa mở" lại rơi vào TTL 90 phút → nút Mở khóa đứng im.
@@ -855,13 +835,7 @@ export const requestUnlock = mutation({
 export const setAntinukeGlobal = mutation({
   args: { token: v.string(), guildId: v.string(), enabled: v.boolean() },
   handler: async (ctx, { token, guildId, enabled }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild))
-      throw new Error("Không có quyền quản lý server này");
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     await ctx.db.patch(guild._id, {
       antinukeEnabled: enabled,
       updatedAt: Date.now(),
@@ -905,13 +879,7 @@ export const setAntinukeGlobal = mutation({
 export const setAutomod = mutation({
   args: { token: v.string(), guildId: v.string(), enabled: v.boolean() },
   handler: async (ctx, { token, guildId, enabled }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild))
-      throw new Error("Không có quyền quản lý server này");
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     await ctx.db.patch(guild._id, {
       automodEnabled: enabled,
       updatedAt: Date.now(),
@@ -1230,7 +1198,7 @@ export const botSyncGuilds = mutation({
     botKey: v.optional(v.string()),
   },
   handler: async (ctx, { botKey, guilds, trustedFullList, globalStatus, refreshHeartbeat }) => {
-    await requireBotKeyStrict(ctx, botKey);
+    const status = await requireBotKeyStrict(ctx, botKey);
     const now = Date.now();
     const present = new Set(guilds.map((g) => g.id));
     for (const g of guilds) {
@@ -1352,10 +1320,6 @@ export const botSyncGuilds = mutation({
     // Heartbeat toàn cục gộp chung (TỐI ƯU USAGE): không tốn thêm 1 function
     // call/phút riêng biệt nữa.
     if (globalStatus) {
-      const status = await ctx.db
-        .query("botStatus")
-        .withIndex("by_kind", (q) => q.eq("kind", "status"))
-        .first();
       const statusPatch: Record<string, unknown> = {
         online: true,
         guildCount: globalStatus.guildCount,
@@ -1372,21 +1336,7 @@ export const botSyncGuilds = mutation({
       // không thể giả mạo thời điểm (dù bot đáng tin theo botKey).
       if (globalStatus.aiHealth !== undefined)
         statusPatch.aiHealth = { ...globalStatus.aiHealth, reportedAt: now };
-      if (status) {
-        await ctx.db.patch(status._id, statusPatch);
-      } else {
-        await ctx.db.insert("botStatus", {
-          kind: "status",
-          online: true,
-          guildCount: globalStatus.guildCount,
-          memberCount: globalStatus.memberCount,
-          lastHeartbeat: now,
-          startedAt: now,
-          version: globalStatus.version,
-          ownerName: globalStatus.ownerName?.slice(0, 120),
-          ownerAvatarUrl: globalStatus.ownerAvatarUrl?.slice(0, 2000),
-        });
-      }
+      await ctx.db.patch(status._id, statusPatch);
     }
     return { ok: true };
   },

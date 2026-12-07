@@ -1,4 +1,4 @@
-const { canManageWithConfig, formatDuration } = require("../util");
+const { canManageWithConfig, formatDuration, parseDurationMinutes } = require("../util");
 const { sendCaseLog, CASE_LABEL } = require("../caseLog");
 const timeoutWatch = require("../timeoutWatch");
 // MISFIRE FEEDBACK (vòng 11): mod gỡ phạt tự động của bot = phạt nhầm đã xác
@@ -6,17 +6,10 @@ const timeoutWatch = require("../timeoutWatch");
 const misfire = require("../misfire");
 const { heatSettings } = require("../heat");
 
-/** Phân tích chuỗi thời lượng: "10m", "2h", "1d", "30" (mặc định = phút). */
+/** Phân tích chuỗi thời lượng: "10m", "2h", "1d", "30" (mặc định = phút, tối đa 7 ngày). */
 function parseDuration(input) {
-  const m = /^(\d+)\s*([smhd]?)$/i.exec((input || "").trim());
-  if (!m) return null;
-  const n = parseInt(m[1], 10);
-  if (!Number.isFinite(n) || n <= 0) return null;
-  const unit = (m[2] || "m").toLowerCase();
-  const minutes =
-    unit === "s" ? Math.ceil(n / 60) : unit === "h" ? n * 60 : unit === "d" ? n * 1440 : n;
-  if (minutes > 10080) return null; // tối đa 7 ngày
-  return Math.max(1, minutes);
+  const parsed = parseDurationMinutes(input, 10080);
+  return parsed.ok ? parsed.minutes : null;
 }
 
 /** Kiểm tra quyền mod: Manage Guild / Administrator / role Mod-Admin đã cấu hình. */

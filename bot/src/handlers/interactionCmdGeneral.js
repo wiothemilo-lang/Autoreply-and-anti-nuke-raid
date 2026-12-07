@@ -10,7 +10,7 @@
 const { EmbedBuilder, Colors } = require("discord.js");
 const { buildHeatEmbed } = require("../heat");
 const { canManageGuild, canManageWithConfig } = require("../util");
-const { needPerm } = require("./interactionCommon");
+const { needPerm, buildHealthEmbed } = require("./interactionCommon");
 const { reportInteractive } = require("./incidentReport");
 const researchHandlers = require("./researchCommands");
 const { ticketCommand } = require("./interactionTicketFlow");
@@ -57,46 +57,7 @@ async function health(client, store, interaction, guild) {
   const ai = require("../ai");
   const ws = Math.round(client.ws.ping);
   const stats = typeof ai.aiStats === "function" ? ai.aiStats() : null;
-  const embed = new EmbedBuilder()
-    .setColor(Colors.Aqua)
-    .setTitle("🩺 Sức khỏe Protogon")
-    .setDescription(`WebSocket: **${ws}ms**`);
-  if (!stats) {
-    embed.addFields({ name: "AI", value: "không có dữ liệu (bản bot cũ)", inline: false });
-  } else if (!stats.available) {
-    embed.addFields({
-      name: "AI",
-      value:
-        "⚠️ Chưa cấu hình key nào — bot chạy theo điểm nghi vấn deterministic (an toàn, không AI)",
-      inline: false,
-    });
-  } else {
-    const providerLines = stats.providers.map((p) => {
-      const cooldown = p.inCooldown ? " ⚠️ đang cooldown (fail liên tiếp)" : " ✅";
-      return `• ${p.label} (${p.model})${cooldown}`;
-    });
-    embed.addFields(
-      { name: "Providers", value: providerLines.join("\n").slice(0, 1024), inline: false },
-      {
-        name: "Hoạt động",
-        value: `Cache verdict: **${stats.verdictCacheSize}** mục · Gọi/phút: **${stats.callsLastMinute}** · Đang chạy: **${stats.inFlight}**`,
-        inline: false,
-      },
-    );
-    if (stats.verdictsLastHour) {
-      const v = stats.verdictsLastHour;
-      embed.addFields({
-        name: "Verdict 1 giờ qua",
-        value: `Raid: **${v.raid ?? 0}** · Cá nhân: **${v.individual ?? 0}** · Benign: **${v.benign ?? 0}** · Lỗi/offline: **${v.offline ?? 0}** · Từ cache: **${v.cache ?? 0}**`,
-        inline: false,
-      });
-    }
-    if (stats.misfire) {
-      const m = stats.misfire;
-      const misfireLine = `Phạt nhầm 7 ngày (mod gỡ): **${m.misfires7d}**${m.misfires7d >= 5 ? " ⚠️ AI đang tự siết độ tin cậy" : ""}`;
-      embed.addFields({ name: "Phạt nhầm đã xác nhận", value: misfireLine, inline: false });
-    }
-  }
+  const embed = buildHealthEmbed(ws, stats);
   return interaction.reply({ embeds: [embed], ephemeral: true });
 }
 

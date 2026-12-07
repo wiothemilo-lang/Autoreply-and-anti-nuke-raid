@@ -1,11 +1,11 @@
-export const DEFAULT_CONVEX_URL = "http://127.0.0.1:3210";
+const DEFAULT_CONVEX_URL = "http://127.0.0.1:3210";
 
 const CONVEX_HOST_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.convex\.cloud$/i;
 const CONVEX_SITE_HOST_RE = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.convex\.site$/i;
 const LOCAL_CONVEX_HOST_RE = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i;
 
-/** Chuẩn hóa URL Convex và từ chối origin ngoài allowlist của hosting. */
-export function normalizeConvexUrl(raw: string | null | undefined): string | null {
+/** Chuẩn hóa origin Convex theo allowlist host (.convex.cloud hoặc .convex.site) hoặc localhost. */
+function normalizeConvexOrigin(raw: string | null | undefined, hostRe: RegExp): string | null {
   const value = String(raw ?? "").trim();
   if (!value) return null;
   try {
@@ -13,7 +13,7 @@ export function normalizeConvexUrl(raw: string | null | undefined): string | nul
     const isLocal = LOCAL_CONVEX_HOST_RE.test(url.host);
     if (isLocal) {
       if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    } else if (url.protocol !== "https:" || !CONVEX_HOST_RE.test(url.hostname)) {
+    } else if (url.protocol !== "https:" || !hostRe.test(url.hostname)) {
       return null;
     }
     if (url.username || url.password || url.search || url.hash) return null;
@@ -31,7 +31,7 @@ export function normalizeConvexUrl(raw: string | null | undefined): string | nul
 export function resolveConvexUrl(
   raw: string | null | undefined = import.meta.env.VITE_CONVEX_URL,
 ): string {
-  const configured = normalizeConvexUrl(raw);
+  const configured = normalizeConvexOrigin(raw, CONVEX_HOST_RE);
   const value = String(raw ?? "").trim();
   if (!value) {
     if (import.meta.env.DEV) return DEFAULT_CONVEX_URL;
@@ -49,39 +49,8 @@ export function convexPingUrl(raw?: string | null): string {
   return `${resolveConvexUrl(raw)}/api/query`;
 }
 
-/** Chuẩn hóa origin phục vụ HTTP actions: https + *.convex.site (hoặc localhost). */
-function normalizeConvexSiteUrl(raw: string | null | undefined): string | null {
-  const value = String(raw ?? "").trim();
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    const isLocal = LOCAL_CONVEX_HOST_RE.test(url.host);
-    if (isLocal) {
-      if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    } else if (url.protocol !== "https:" || !CONVEX_SITE_HOST_RE.test(url.hostname)) {
-      return null;
-    }
-    if (url.username || url.password || url.search || url.hash) return null;
-    return `${url.protocol}//${url.host}`;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * URL gốc của HTTP actions (httpRouter). LƯU Ý BẮT LỖI: Convex phục vụ HTTP
- * actions (routes trong convex/http.ts) ở domain `.convex.site`, KHÔNG phải
- * `.convex.cloud` — domain đó chỉ phục vụ query/mutation/action API (paths
- * `/api/*`). Bug thật 26/09: web fetch `${cloud}/geo_lang` → 404 âm thầm
- * (catch → null) → geo-detect chết hoàn toàn dù endpoint sống và test xanh.
- *
- * Ưu tiên VITE_CONVEX_SITE_URL khi môi trường có khai báo: đổi hậu tố chỉ đúng
- * khi API và HTTP actions cùng một host. `convex dev` tách cổng (API 3210,
- * site 3211) nên nếu chỉ đổi hậu tố thì fetch vẫn 404 — đúng lỗi 26/09 ở dạng
- * khác, và im lặng vì catch → null. Thiếu biến thì mới lùi về cách đổi hậu tố.
- */
 export function convexSiteUrl(raw: string | null | undefined = resolveConvexUrl()): string {
-  const explicit = normalizeConvexSiteUrl(import.meta.env.VITE_CONVEX_SITE_URL);
+  const explicit = normalizeConvexOrigin(import.meta.env.VITE_CONVEX_SITE_URL, CONVEX_SITE_HOST_RE);
   // Production TUYỆT ĐỐI không được trỏ HTTP actions về máy người dùng: bundle
   // từng bake `http://127.0.0.1:3211` (env Vercel sai) khiến mọi fetch chết và
   // VerifyWebCard gửi kèm Bearer session token tới localhost. Bỏ qua giá trị

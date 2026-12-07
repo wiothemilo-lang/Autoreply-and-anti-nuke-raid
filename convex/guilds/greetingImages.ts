@@ -8,7 +8,7 @@
 import { v } from "convex/values";
 import type { ObjectType } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
-import { getUserByToken, canManageGuild } from "../auth";
+import { requireManagedGuild } from "../auth";
 import { deleteOwnedUpload, findOwnedImageUrl, findOwnedUpload } from "./uploadOwnership";
 import type { Doc } from "../_generated/dataModel";
 
@@ -56,12 +56,7 @@ export async function generateGreetingImageUploadUrlHandler(
   ctx: MutationCtx,
   { token, guildId }: GenerateGreetingImageUploadUrlArgs,
 ) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
+  await requireManagedGuild(ctx, token, guildId);
   return await ctx.storage.generateUploadUrl();
 }
 
@@ -82,12 +77,7 @@ export async function saveGreetingImageHandler(
   { token, guildId, storageId, slot }: SaveGreetingImageArgs,
   owned = false,
 ) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
+  const { guild } = await requireManagedGuild(ctx, token, guildId);
   const meta = await ctx.storage.getMetadata(storageId);
   if (!meta) throw new Error("Ảnh không tồn tại hoặc đã bị xoá — hãy chọn lại ảnh");
   if (
@@ -129,26 +119,14 @@ export async function saveGreetingImageHandler(
 export const removeGreetingImageArgs = {
   token: v.string(),
   guildId: v.string(),
-  slot: v.union(
-    v.literal("welcomeEmbedImage"),
-    v.literal("welcomeEmbedThumbnail"),
-    v.literal("goodbyeEmbedImage"),
-    v.literal("goodbyeEmbedThumbnail"),
-    v.literal("welcomeCardBackground"),
-    v.literal("goodbyeCardBackground"),
-  ),
+  slot: v.union(...GREETING_IMAGE_SLOTS.map((slot) => v.literal(slot))),
 };
 export type RemoveGreetingImageArgs = ObjectType<typeof removeGreetingImageArgs>;
 export async function removeGreetingImageHandler(
   ctx: MutationCtx,
   { token, guildId, slot }: RemoveGreetingImageArgs,
 ) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
+  const { guild } = await requireManagedGuild(ctx, token, guildId);
   await reconcileGreetingImages(ctx, guild, { [slot]: undefined });
   await ctx.db.patch(guild._id, {
     [slot]: undefined,

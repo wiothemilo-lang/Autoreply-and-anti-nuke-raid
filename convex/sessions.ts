@@ -1,6 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getUserByToken, listBotGuildsForUser } from "./auth";
+import { getBotStatus } from "./hidden";
 
 /**
  * ĐĂNG NHẬP cũ đã BỊ XÓA khỏi API công khai: mutation `sessions:login` nhận
@@ -45,10 +46,7 @@ export const me = query({
       botInGuild: g.botInGuild,
       lastHeartbeat: g.lastHeartbeat ?? null,
     }));
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
     return {
       user: {
         discordId: user.discordId,

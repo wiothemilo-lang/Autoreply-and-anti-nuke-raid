@@ -649,6 +649,14 @@ export const HEAT_TIER_LABEL: Record<string, string> = {
   ban: "Ban",
 };
 
+/** Kiểu huy hiệu tier nhiệt theo bảng đen trắng: mức càng nặng → nền càng đậm. */
+export const HEAT_TIER_STYLE: Record<string, string> = {
+  warn: "bg-secondary text-secondary-foreground border border-border",
+  timeout: "bg-foreground/10 text-foreground border border-foreground/20",
+  kick: "bg-foreground/20 text-foreground border border-foreground/30",
+  ban: "bg-danger text-danger-foreground border border-danger",
+};
+
 export const CHANNEL_TYPE_LABEL: Record<number, string> = {
   0: "Văn bản",
   2: "Thoại",

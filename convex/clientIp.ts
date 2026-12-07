@@ -94,7 +94,7 @@ export function resolveClientIp(input: {
 }
 
 /** Parse IPv4 → 4 số; null nếu không đúng dạng. */
-function parseIpv4(ip: string): number[] | null {
+export function parseIpv4(ip: string): number[] | null {
   const parts = ip.split(".");
   if (parts.length !== 4) return null;
   const out: number[] = [];

@@ -738,7 +738,6 @@ module.exports = {
   sanitizeEmojiName,
   recreateEmojis,
   restoreStickers,
-  replayIntoChannel,
   replayMessages,
   createThreads,
   applyGuildMeta,

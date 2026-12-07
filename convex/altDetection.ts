@@ -1,21 +1,18 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getManagedGuild, requireManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
 import { recordDailyGuildActivity } from "./guildStats";
+import { clampInt } from "./limits";
 import { TRIM_BATCH, dropBeyondCap, shouldTrim } from "./bot_writes/shared";
 
 /** Alt detection configuration per guild. */
 export const getAltConfig = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) return null;
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, args.token, args.guildId);
+    if (!managed) return null;
+    const { guild } = managed;
     return {
       altDetectionEnabled: guild.altDetectionEnabled ?? false,
       vpnBlockEnabled: guild.vpnBlockEnabled ?? false,
@@ -58,13 +55,7 @@ export const updateAltConfig = mutation({
     altSafeMode: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) throw new Error("Chưa đăng nhập");
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền");
+    const { guild } = await requireManagedGuild(ctx, args.token, args.guildId, "Không có quyền");
     const patch: Record<string, unknown> = { updatedAt: Date.now() };
     if (args.altDetectionEnabled !== undefined)
       patch.altDetectionEnabled = args.altDetectionEnabled;
@@ -227,15 +218,8 @@ export const botGetJoinHistory = query({
 export const getRecentJoins = query({
   args: { token: v.string(), guildId: v.string(), limit: v.optional(v.number()) },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) return [];
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return [];
-    const rawLimit = args.limit ?? 50;
-    const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(Math.floor(rawLimit), 100)) : 50;
+    if (!(await getManagedGuild(ctx, args.token, args.guildId))) return [];
+    const limit = clampInt(args.limit, 1, 100, 50);
     const joins = await ctx.db
       .query("memberJoins")
       .withIndex("by_guildId_joinedAt", (q) => q.eq("guildId", args.guildId))
@@ -263,13 +247,7 @@ export const getRecentJoins = query({
 export const getAltStats = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, args) => {
-    const user = await getUserByToken(ctx, args.token);
-    if (!user) return null;
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    if (!(await getManagedGuild(ctx, args.token, args.guildId))) return null;
 
     const now = Date.now();
     const dayMs = 86_400_000;

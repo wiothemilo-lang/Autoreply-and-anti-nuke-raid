@@ -39,8 +39,8 @@ import { safeGithubUrl } from "../../lib/safeUrl";
 import { clampNumber, parseNumberInput } from "../../lib/useDraft";
 import { useUnsavedChanges } from "../../lib/useUnsavedChanges";
 
-import { dateLocale, translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
+import { formatDateTime } from "../../lib/utils";
+import { translate } from "../../lib/i18n";
 
 function useJobTimeout(startedAt: number | undefined, timeoutMs: number, onTimeout: () => void) {
   const notify = useEffectEvent(onTimeout);
@@ -261,7 +261,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
   const setRestoreOptions = useMutation(api.backup.setRestoreOptions);
   // Luôn theo dõi trạng thái import (reactive): hiện lỗi lần trước + chẩn đoán bot online/bản cũ.
   const importStatus = useQuery(api.backup.importStatus, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: data.guild.discordId,
   }) as
     | {
@@ -294,7 +294,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
   const [planBusy, setPlanBusy] = useState<string | null>(null);
   const requestRestorePlan = useMutation(api.backup.requestRestorePlan);
   const planStatus = useQuery(api.backup.restorePlanStatus, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: data.guild.discordId,
   }) as
     | {
@@ -325,7 +325,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
     setPlanBusy(b._id);
     try {
       await requestRestorePlan({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         backupId: b._id as Id<"guildBackups">,
         restoreKey,
@@ -589,7 +589,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
     const watch = { startedAt: Date.now() };
     try {
       await requestBackup({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         pushToGithub: pushGithub,
         includeMessages,
@@ -625,7 +625,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
     setAutoDays(days);
     try {
       await setAutoBackup({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         days: autoOn ? days : 0,
       });
@@ -645,7 +645,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
     setRestoreOptBusy(true);
     try {
       await setRestoreOptions({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         restoreRoles,
         restoreChannels,
@@ -689,12 +689,14 @@ export default function BackupPanel({ data }: { data: GuildData }) {
     try {
       if (data.guild.ownedDashboardUploadOrigins?.includes(window.location.origin)) {
         watch = { startedAt: Date.now() };
-        await uploadDashboardFile(TOKEN(), data.guild.discordId, file, { purpose: "import" });
+        await uploadDashboardFile(getSessionToken(), data.guild.discordId, file, {
+          purpose: "import",
+        });
       } else {
         // 1) Xin URL upload → 2) POST file thẳng lên Convex file storage (chấp nhận
         // file lớn hơn giới hạn document) → 3) chỉ lưu mã file + đặt yêu cầu khôi phục.
         const postUrl = await generateUploadUrl({
-          token: TOKEN(),
+          token: getSessionToken(),
           guildId: data.guild.discordId,
         });
         const res = await fetch(postUrl, {
@@ -707,7 +709,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
         if (!storageId) throw new Error(translate("Không nhận được mã file — thử lại"));
         watch = { startedAt: Date.now() };
         await requestImportRestore({
-          token: TOKEN(),
+          token: getSessionToken(),
           guildId: data.guild.discordId,
           fileName: file.name,
           storageId,
@@ -792,7 +794,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
     const watch = { startedAt: Date.now() };
     try {
       await requestRestore({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         backupId: backup._id,
         restoreKey,
@@ -818,7 +820,7 @@ export default function BackupPanel({ data }: { data: GuildData }) {
     setKeepDays(days);
     try {
       await setRetention({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: data.guild.discordId,
         keepCount: keep,
         keepDays: days,
@@ -1104,27 +1106,10 @@ export default function BackupPanel({ data }: { data: GuildData }) {
                     data.guild.lastBackupAt ? (
                       <>
                         {translate("Backup gần nhất:")}{" "}
-                        <b className="text-foreground">
-                          {new Date(data.guild.lastBackupAt).toLocaleString(dateLocale(), {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "numeric",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </b>{" "}
+                        <b className="text-foreground">{formatDateTime(data.guild.lastBackupAt)}</b>{" "}
                         {translate("· lần tới:")}{" "}
                         <b className="text-foreground">
-                          {new Date(data.guild.lastBackupAt + autoDays * 86_400_000).toLocaleString(
-                            dateLocale(),
-                            {
-                              day: "2-digit",
-                              month: "2-digit",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            },
-                          )}
+                          {formatDateTime(data.guild.lastBackupAt + autoDays * 86_400_000)}
                         </b>
                       </>
                     ) : (
@@ -1484,7 +1469,8 @@ function BackupListCard({
   planBusy: string | null;
   onPlan: (backup: BackupInfo) => void;
 }) {
-  const backups = useQuery(api.backup.listMine, { token: TOKEN() }) as BackupInfo[] | undefined;
+  const backups = useQuery(api.backup.listMine, { token: getSessionToken() }) as
+    BackupInfo[] | undefined;
 
   return (
     <Card>
@@ -1575,15 +1561,7 @@ function BackupListCard({
                     )}
                   </div>
                   <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                    <span>
-                      {new Date(b.createdAt).toLocaleString(dateLocale(), {
-                        day: "2-digit",
-                        month: "2-digit",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
+                    <span>{formatDateTime(b.createdAt)}</span>
                     <span className="flex items-center gap-1">
                       <Users className="h-3 w-3" /> {b.roleCount} role
                     </span>
@@ -1664,7 +1642,10 @@ function BackupLookupCard({
   /** Mã đã bấm "Tra cứu" — truy vấn chỉ chạy cho mã này (null = chưa tra cứu). */
   const [submittedKey, setSubmittedKey] = useState<string | null>(null);
 
-  const myKeys = useQuery(api.backup.myRestoreKeys, showKeys ? { token: TOKEN() } : "skip") as {
+  const myKeys = useQuery(
+    api.backup.myRestoreKeys,
+    showKeys ? { token: getSessionToken() } : "skip",
+  ) as {
     backupId: string;
     guildName: string;
     restoreKey: string | null;
@@ -1677,7 +1658,7 @@ function BackupLookupCard({
   // nhưng PHẢI có `_id` để bấm Khôi phục / Xem kế hoạch gửi lại được).
   const looked = useQuery(
     api.backup.lookupBackup,
-    submittedKey ? { token: TOKEN(), restoreKey: submittedKey } : "skip",
+    submittedKey ? { token: getSessionToken(), restoreKey: submittedKey } : "skip",
   ) as
     | {
         _id: Id<"guildBackups">;
@@ -1736,15 +1717,7 @@ function BackupLookupCard({
                 {myKeys.map((k) => (
                   <li key={k.backupId} className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{k.guildName}</span>
-                    <span className="text-muted-foreground">
-                      {new Date(k.createdAt).toLocaleString(dateLocale(), {
-                        day: "2-digit",
-                        month: "2-digit",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
+                    <span className="text-muted-foreground">{formatDateTime(k.createdAt)}</span>
                     {k.restoreKey ? (
                       <code className="rounded bg-background px-2 py-0.5 font-mono text-[11px] tracking-wider">
                         {k.restoreKey}
@@ -1807,15 +1780,7 @@ function BackupLookupCard({
             <div className="min-w-0">
               <p className="font-medium">{found.guildName}</p>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                <span>
-                  {new Date(found.createdAt).toLocaleString(dateLocale(), {
-                    day: "2-digit",
-                    month: "2-digit",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
+                <span>{formatDateTime(found.createdAt)}</span>
                 <span className="flex items-center gap-1">
                   <Users className="h-3 w-3" /> {found.roleCount} role
                 </span>

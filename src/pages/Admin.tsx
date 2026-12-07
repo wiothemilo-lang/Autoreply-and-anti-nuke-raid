@@ -30,7 +30,7 @@ import RequireAuth from "../components/RequireAuth";
 import UpdateWindow from "../components/UpdateWindow";
 import { discordAvatarUrl, getSessionToken } from "../lib/discord";
 import { incidentLabel, latencyLabel, useBotMonitor } from "../lib/useBotMonitor";
-import { cn } from "../lib/utils";
+import { cn, formatShortDateTime, formatTime } from "../lib/utils";
 
 import LangSwitch from "../components/LangSwitch";
 import PageSplash from "../components/PageSplash";
@@ -260,14 +260,7 @@ function AdminContent() {
                     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />
                     <span>
                       {incidentLabel(inc)}{" "}
-                      <span className="text-muted-foreground">
-                        ·{" "}
-                        {new Date(inc.time).toLocaleTimeString(dateLocale(), {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          second: "2-digit",
-                        })}
-                      </span>
+                      <span className="text-muted-foreground">· {formatTime(inc.time)}</span>
                     </span>
                   </li>
                 ))}
@@ -950,16 +943,7 @@ function SelfDiagnoseCard({
       <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
         <div className="rounded-lg bg-secondary/40 px-2.5 py-1.5">
           <span className="text-muted-foreground">{translate("Lượt chẩn đoán gần nhất:")}</span>{" "}
-          <b>
-            {diag?.lastAt
-              ? new Date(diag.lastAt).toLocaleString(dateLocale(), {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  day: "2-digit",
-                  month: "2-digit",
-                })
-              : translate("chưa có")}
-          </b>
+          <b>{diag?.lastAt ? formatShortDateTime(diag.lastAt) : translate("chưa có")}</b>
         </div>
         <div className="rounded-lg bg-secondary/40 px-2.5 py-1.5">
           <span className="text-muted-foreground">{translate("Tổng lượt:")}</span>{" "}
@@ -1045,14 +1029,7 @@ function ThreatIntelCard({
       setLearning(false);
     }
   }
-  const lastRun = threat?.lastRunAt
-    ? new Date(threat.lastRunAt).toLocaleString(dateLocale(), {
-        hour: "2-digit",
-        minute: "2-digit",
-        day: "2-digit",
-        month: "2-digit",
-      })
-    : null;
+  const lastRun = threat?.lastRunAt ? formatShortDateTime(threat.lastRunAt) : null;
   return (
     <div className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
@@ -1201,13 +1178,7 @@ function ThreatIntelCard({
                 className="flex items-center justify-between gap-2 text-[11px]"
               >
                 <span className="text-muted-foreground">
-                  {new Date(r.createdAt).toLocaleString(dateLocale(), {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    day: "2-digit",
-                    month: "2-digit",
-                  })}{" "}
-                  · {r.trigger === "manual" ? "🖐️" : "⏱️"}
+                  {formatShortDateTime(r.createdAt)} · {r.trigger === "manual" ? "🖐️" : "⏱️"}
                   {r.requestedBy ? ` ${r.requestedBy}` : ""}
                 </span>
                 <span className="font-medium">

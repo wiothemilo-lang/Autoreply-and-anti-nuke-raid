@@ -8,7 +8,8 @@
 
 import { internalQuery } from "./_generated/server";
 import { v } from "convex/values";
-import { canManageGuild, getUserByToken } from "./auth";
+import { canManageGuild, findGuildByDiscordId, getUserByToken } from "./auth";
+import { getBotStatus } from "./hidden";
 
 /** Chỉ đọc tối đa 200 phiên gần nhất — đủ để thấy lỗi, không quét cả bảng. */
 const RECENT_TAKE = 200;
@@ -19,18 +20,12 @@ export const authorize = internalQuery({
     const user = await getUserByToken(ctx, args.token);
     if (!user) return { ok: false as const, code: "unauthenticated" as const };
 
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
+    const guild = await findGuildByDiscordId(ctx, args.guildId);
     if (!guild || !canManageGuild(user, guild)) {
       return { ok: false as const, code: "forbidden" as const };
     }
 
-    const status = await ctx.db
-      .query("botStatus")
-      .withIndex("by_kind", (q) => q.eq("kind", "status"))
-      .first();
+    const status = await getBotStatus(ctx);
 
     const dayAgo = Date.now() - 24 * 3600_000;
     const recent = await ctx.db

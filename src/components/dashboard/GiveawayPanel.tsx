@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { getSessionToken } from "../../lib/discord";
+import { filterAssignableRoles, filterTextChannels, getSessionToken } from "../../lib/discord";
 import type { Giveaway, GuildData } from "../../lib/types";
 
 import { dateLocale, translate } from "../../lib/i18n";
@@ -44,8 +44,8 @@ export default function GiveawayPanel({ data }: { data: GuildData }) {
   const createGiveaway = useMutation(api.hidden.createGiveaway);
   const cancelGiveaway = useMutation(api.hidden.cancelGiveaway);
 
-  const textChannels = data.channels.filter((c) => c.type === 0 || c.type === 5);
-  const roleOptions = data.roles.filter((r) => r.name !== "@everyone");
+  const textChannels = filterTextChannels(data.channels);
+  const roleOptions = filterAssignableRoles(data.roles);
   const token = getSessionToken();
   const guildId = data.guild.discordId;
 

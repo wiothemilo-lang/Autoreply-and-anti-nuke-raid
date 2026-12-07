@@ -31,12 +31,11 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import type { ChannelInfo, EmojiInfo, GuildData } from "../../lib/types";
-import { getSessionToken } from "../../lib/discord";
+import { discordEmojiUrl, filterTextChannels, getSessionToken } from "../../lib/discord";
 import { useUnsavedChanges } from "../../lib/useUnsavedChanges";
 import GreetingPreview, { CardPreview, unknownCustomEmojis } from "./GreetingPreview";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 /**
  * WelcomePanel v3 — chào thành viên mới + tạm biệt thành viên rời server.
@@ -123,8 +122,6 @@ const UNICODE_EMOJIS = [
   "🤍",
 ];
 
-const EMOJI_CDN = "https://cdn.discordapp.com/emojis";
-
 /** Mã emoji Discord gửi đi: `<a:ten:id>` cho ảnh động, `<:ten:id>` cho ảnh tĩnh. */
 function emojiCode(e: EmojiInfo) {
   return `<${e.animated ? "a" : ""}:${e.name}:${e.emojiId}>`;
@@ -209,7 +206,7 @@ function TemplateField({
     onChange(value.slice(0, start) + text + value.slice(end));
   }
 
-  const textChannels = channels.filter((c) => c.type === 0 || c.type === 5);
+  const textChannels = filterTextChannels(channels);
   const tabs: { key: "emoji" | "channel" | "token"; label: string; icon: typeof Smile }[] = [
     { key: "emoji", label: translate("Emoji"), icon: Smile },
     { key: "channel", label: translate("Kênh"), icon: Hash },
@@ -265,7 +262,7 @@ function TemplateField({
                   className="rounded p-1 hover:bg-primary/20"
                 >
                   <img
-                    src={`${EMOJI_CDN}/${e.emojiId}.${e.animated ? "gif" : "png"}?size=44`}
+                    src={discordEmojiUrl(e.emojiId, e.animated)}
                     alt={`:${e.name}:`}
                     className="h-6 w-6 object-contain"
                   />
@@ -381,9 +378,9 @@ function ImageSlot({
     setBusy(true);
     try {
       if (ownedDashboardUploads) {
-        await uploadDashboardFile(TOKEN(), guildId, file, { purpose: "greeting", slot });
+        await uploadDashboardFile(getSessionToken(), guildId, file, { purpose: "greeting", slot });
       } else {
-        const uploadUrl = await generateUploadUrl({ token: TOKEN(), guildId });
+        const uploadUrl = await generateUploadUrl({ token: getSessionToken(), guildId });
         // Convex storage nhận POST (không phải PUT) — PUT bị CORS preflight chặn.
         const res = await fetch(uploadUrl, {
           method: "POST",
@@ -406,7 +403,7 @@ function ImageSlot({
             translate("Máy chủ không trả về ID ảnh — hãy thử dán đường dẫn ảnh thay thế"),
           );
         await saveImage({
-          token: TOKEN(),
+          token: getSessionToken(),
           guildId,
           storageId: storageId as GenericId<"_storage">,
           slot,
@@ -431,7 +428,7 @@ function ImageSlot({
       // Ảnh ngoài (không qua storage) vẫn đi qua updateSettings — cùng validator
       // cleanGreetingField ở server nên URL rác không lọt vào cấu hình.
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId,
         [IMAGE_SLOT_FIELD[slot]]: url,
       });
@@ -447,7 +444,7 @@ function ImageSlot({
   async function clear() {
     setBusy(true);
     try {
-      await removeImage({ token: TOKEN(), guildId, slot });
+      await removeImage({ token: getSessionToken(), guildId, slot });
       toast.success(translate("Đã xoá ảnh"));
     } catch (err) {
       toastConvexError(err, translate("Xoá ảnh thất bại"));
@@ -603,7 +600,7 @@ function GreetingCard({
 
   const emojis = data.emojis ?? [];
   const channels = data.channels ?? [];
-  const textChannels = channels.filter((c) => c.type === 0 || c.type === 5);
+  const textChannels = filterTextChannels(channels);
   const randomLines = randomMsg
     .split("\n")
     .map((l) => l.trim())
@@ -1145,7 +1142,7 @@ export default function WelcomePanel({ data }: { data: GuildData }) {
 
   async function onSave(patch: Record<string, unknown>, msg: string): Promise<boolean> {
     try {
-      await updateSettings({ token: TOKEN(), guildId: g.discordId, ...patch });
+      await updateSettings({ token: getSessionToken(), guildId: g.discordId, ...patch });
       toast.success(msg);
       return true;
     } catch (e) {

@@ -19,7 +19,7 @@
  */
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { canManageGuild, getUserByToken } from "./auth";
+import { getManagedGuild } from "./auth";
 import { LIMITS } from "./limits";
 
 const DAY_MS = 86_400_000;
@@ -113,7 +113,7 @@ export function toCsv(header: string[], rows: unknown[][]): string {
 }
 
 async function buildRows(
-  ctx: Parameters<typeof getUserByToken>[0],
+  ctx: Parameters<typeof getManagedGuild>[0],
   guildId: string,
   kind: ExportKind,
   since: number,
@@ -202,12 +202,7 @@ export const exportGuildCsv = query({
     lang: v.optional(v.union(v.literal("vi"), v.literal("en"), v.literal("de"))),
   },
   handler: async (ctx, { token, guildId, kind, lang }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    if (!(await getManagedGuild(ctx, token, guildId))) return null;
 
     const now = Date.now();
     const since = now - LIMITS.exportDays * DAY_MS;

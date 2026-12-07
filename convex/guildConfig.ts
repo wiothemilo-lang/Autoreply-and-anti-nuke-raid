@@ -269,8 +269,8 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** URL hợp lệ, hoặc mã màu #hex — cùng quy tắc `cleanGreetingField`. */
-function cleanUrlOrColor(field: string, raw: string): string | undefined {
+/** URL hợp lệ, hoặc mã màu #hex — dùng chung cho import cấu hình & updateSettings. */
+export function cleanUrlOrColor(field: string, raw: string): string | undefined {
   const s = raw.trim();
   if (!s) return undefined;
   if (field.endsWith("Color")) {

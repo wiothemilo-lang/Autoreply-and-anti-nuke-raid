@@ -27,9 +27,7 @@ const MAX_MEMBERS_PER_BACKUP = 500;
 /** Số vai trò tối đa ghi cho MỘT thành viên (thành viên có 50 role là rác). */
 const MAX_ROLES_PER_MEMBER = 20;
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
+const { sleep } = require("./util");
 
 /**
  * URL icon/avatar của server, luôn trả về chuỗi hoặc null. `guild.iconURL` có

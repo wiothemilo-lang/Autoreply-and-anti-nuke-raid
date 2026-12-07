@@ -36,8 +36,6 @@ import { dateLocale, translate } from "../../lib/i18n";
  * — server tự đọc hash, không tin giá trị client gửi lên.
  */
 
-const TOKEN = () => getSessionToken();
-
 type SessionRow = {
   id: string;
   userId: string;
@@ -106,13 +104,19 @@ export default function VerifyWebCard({ data }: { data: GuildData }) {
   const [preflightError, setPreflightError] = useState("");
 
   const sessions = useQuery(api.verify.listSessions, {
-    token: TOKEN(),
+    token: getSessionToken(),
     guildId: g.discordId,
     limit: 20,
   }) as SessionRow[] | null | undefined;
-  const bans = useQuery(api.verifyBans.listIpBans, { token: TOKEN(), guildId: g.discordId });
-  const summary = useQuery(api.verifyBans.ipBanSummary, { token: TOKEN(), guildId: g.discordId });
-  const links = useQuery(api.verify.listLinks, { token: TOKEN(), guildId: g.discordId });
+  const bans = useQuery(api.verifyBans.listIpBans, {
+    token: getSessionToken(),
+    guildId: g.discordId,
+  });
+  const summary = useQuery(api.verifyBans.ipBanSummary, {
+    token: getSessionToken(),
+    guildId: g.discordId,
+  });
+  const links = useQuery(api.verify.listLinks, { token: getSessionToken(), guildId: g.discordId });
 
   const activeBans = useMemo(() => (bans ?? []).filter((b) => b.active), [bans]);
   const rows = sessions ?? [];
@@ -131,7 +135,7 @@ export default function VerifyWebCard({ data }: { data: GuildData }) {
     setBusy(true);
     try {
       await updateSettings({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: g.discordId,
         ipBanAction: next,
         ipBanAcknowledged: next === "ban" ? true : undefined,
@@ -152,7 +156,7 @@ export default function VerifyWebCard({ data }: { data: GuildData }) {
     setBusy(true);
     try {
       await createIpBan({
-        token: TOKEN(),
+        token: getSessionToken(),
         guildId: g.discordId,
         sessionId: session.id as never,
         days: 7,
@@ -169,7 +173,7 @@ export default function VerifyWebCard({ data }: { data: GuildData }) {
   async function revoke(id: string) {
     setBusy(true);
     try {
-      await revokeIpBan({ token: TOKEN(), guildId: g.discordId, id: id as never });
+      await revokeIpBan({ token: getSessionToken(), guildId: g.discordId, id: id as never });
       toast.success(translate("Đã gỡ lệnh ban IP"));
     } catch (e: unknown) {
       toastConvexError(e, translate("Gỡ thất bại"));
@@ -186,7 +190,7 @@ export default function VerifyWebCard({ data }: { data: GuildData }) {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          authorization: `Bearer ${TOKEN()}`,
+          authorization: `Bearer ${getSessionToken()}`,
           // IP TEST-NET-3: nếu hạ tầng để nguyên giá trị này ở mục cuối của
           // X-Forwarded-For thì header đang bị client điều khiển.
           "x-forwarded-for": "203.0.113.9",
@@ -216,7 +220,7 @@ export default function VerifyWebCard({ data }: { data: GuildData }) {
     if (!ok) return;
     setBusy(true);
     try {
-      await deleteUserData({ token: TOKEN(), guildId: g.discordId, userId });
+      await deleteUserData({ token: getSessionToken(), guildId: g.discordId, userId });
       toast.success(translate("Đã xoá dữ liệu xác minh của thành viên."));
     } catch (e: unknown) {
       toastConvexError(e, translate("Xoá thất bại"));

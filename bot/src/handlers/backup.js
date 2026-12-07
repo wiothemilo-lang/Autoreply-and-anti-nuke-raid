@@ -31,12 +31,7 @@
  * (module callable); hàm đó đã bị bỏ vì không ai gọi — vòng quét thật là
  * `tick.js:runBackupJobs`. Xem chú thích ở backupJobs.js.
  */
-const {
-  runBackup,
-  snapshotWithSettings,
-  captureThreads,
-  captureMemberRoles,
-} = require("../backupCapture");
+const { runBackup, snapshotWithSettings, captureMemberRoles } = require("../backupCapture");
 const { runRestore, planRestoreCore, runRestorePlan } = require("../backupRestore");
 const { runImportRestore, slimBackupForStore } = require("../backupImport");
 const {
@@ -50,11 +45,7 @@ const {
   sortedChannels,
   createRoles,
   createChannels,
-  createThreads,
-  applyGuildMeta,
   applyBans,
-  applyInvites,
-  replayIntoChannel,
   sanitizeEmojiName,
   clearExistingChannels,
 } = require("../backupRebuild");
@@ -64,8 +55,6 @@ const {
   assertSafeRemoteUrl,
   isPrivateAddress,
 } = require("../backupMedia");
-const { MAX_MESSAGES_PER_THREAD, MAX_REPLAY_PER_CHANNEL } = require("../backupCommon");
-const backupUtils = require("../backupUtils");
 
 module.exports = {};
 module.exports.runBackup = runBackup;
@@ -89,16 +78,8 @@ module.exports.createChannels = createChannels;
 // khi tạo kênh mới) thay vì chỉ kiểm qua bản phục hồi trọn gói.
 module.exports.clearExistingChannels = clearExistingChannels;
 module.exports.countMessages = countMessages;
-// Nhánh mở rộng phạm vi chụp (ban list, link mời, thread, danh tính server) —
-// export để test khẳng định được từng phần thay vì chỉ kiểm qua bản backup.
-module.exports.createThreads = createThreads;
-module.exports.applyGuildMeta = applyGuildMeta;
 module.exports.applyBans = applyBans;
-module.exports.applyInvites = applyInvites;
-module.exports.captureThreads = captureThreads;
 module.exports.captureMemberRoles = captureMemberRoles;
-module.exports.replayIntoChannel = replayIntoChannel;
-module.exports.MAX_MESSAGES_PER_THREAD = MAX_MESSAGES_PER_THREAD;
 module.exports.resolveAttachment = resolveAttachment;
 module.exports.nameFromUrl = nameFromUrl;
 module.exports.assertSafeRemoteUrl = assertSafeRemoteUrl;
@@ -107,7 +88,3 @@ module.exports.normalizeEmoji = normalizeEmoji;
 module.exports.normalizeSticker = normalizeSticker;
 module.exports.sanitizeEmojiName = sanitizeEmojiName;
 module.exports.slimBackupForStore = slimBackupForStore;
-module.exports.MAX_REPLAY_PER_CHANNEL = MAX_REPLAY_PER_CHANNEL;
-module.exports.compressAndEncryptBackup = backupUtils.compressAndEncryptBackup;
-module.exports.decompressAndDecryptBackup = backupUtils.decompressAndDecryptBackup;
-module.exports.filterBackupComponents = backupUtils.filterBackupComponents;

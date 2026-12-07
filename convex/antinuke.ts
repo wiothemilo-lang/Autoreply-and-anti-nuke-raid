@@ -1,34 +1,9 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getManagedGuild, requireManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
-import { isAntiNukeModule } from "./modules";
-
-/** Hành động hợp lệ của module: hình phạt thành viên + dọn tin nhắn. */
-const ALLOWED_ACTIONS = [
-  "warn",
-  "kick",
-  "ban",
-  "timeout",
-  "deleteMessages",
-  "purgeMessages",
-] as const;
-const ACTION_STRENGTH: Record<string, number> = { warn: 1, timeout: 2, kick: 3, ban: 4 };
-
-/** Lọc + chuẩn hóa danh sách hành động, trả về hình phạt mạnh nhất. */
-function normalizeActions(raw: string[] | undefined): {
-  actions: string[];
-  strongest: "warn" | "kick" | "ban" | "timeout";
-} {
-  const actions = [
-    ...new Set((raw ?? []).filter((a) => (ALLOWED_ACTIONS as readonly string[]).includes(a))),
-  ].slice(0, 6);
-  const member = actions
-    .filter((a) => ACTION_STRENGTH[a] != null)
-    .sort((a, b) => ACTION_STRENGTH[b] - ACTION_STRENGTH[a]);
-  const strongest = (member[0] ?? "warn") as "warn" | "kick" | "ban" | "timeout";
-  return { actions, strongest };
-}
+import { clampFiniteIntOrThrow, sanitizeSnowflakes } from "./limits";
+import { isAntiNukeModule, normalizeAntinukeActions } from "./modules";
 
 export const updateModule = mutation({
   args: {
@@ -48,44 +23,35 @@ export const updateModule = mutation({
   },
   handler: async (ctx, args) => {
     if (!isAntiNukeModule(args.module)) throw new Error("Module không hợp lệ");
-    const user = await getUserByToken(ctx, args.token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", args.guildId))
-      .first();
-    if (!canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
-
-    const clampFinite = (val: number, min: number, max: number, name: string) => {
-      if (!Number.isFinite(val)) throw new Error(`Giá trị ${name} không hợp lệ`);
-      return Math.max(min, Math.min(max, Math.floor(val)));
-    };
-    const cleanRoles = (roles: string[]) =>
-      [...new Set(roles.map((r) => r.trim()).filter((r) => /^\d{15,20}$/.test(r)))].slice(0, 100);
+    const { guild } = await requireManagedGuild(ctx, args.token, args.guildId);
 
     const mod = await ctx.db
       .query("antinukeModules")
       .withIndex("by_guild_module", (q) => q.eq("guildId", args.guildId).eq("module", args.module))
       .first();
     const threshold =
-      args.threshold !== undefined ? clampFinite(args.threshold, 1, 100, "ngưỡng") : undefined;
+      args.threshold !== undefined
+        ? clampFiniteIntOrThrow(args.threshold, 1, 100, "ngưỡng")
+        : undefined;
     const windowSeconds =
       args.windowSeconds !== undefined
-        ? clampFinite(args.windowSeconds, 1, 3600, "cửa sổ thời gian")
+        ? clampFiniteIntOrThrow(args.windowSeconds, 1, 3600, "cửa sổ thời gian")
         : undefined;
     const timeoutSeconds =
       args.timeoutSeconds !== undefined
-        ? clampFinite(args.timeoutSeconds, 1, 86400, "thời lượng timeout")
+        ? clampFiniteIntOrThrow(args.timeoutSeconds, 1, 86400, "thời lượng timeout")
         : undefined;
-    const heat = args.heat !== undefined ? clampFinite(args.heat, 1, 100, "nhiệt độ") : undefined;
+    const heat =
+      args.heat !== undefined ? clampFiniteIntOrThrow(args.heat, 1, 100, "nhiệt độ") : undefined;
     const whitelistRoles =
-      args.whitelistRoles !== undefined ? cleanRoles(args.whitelistRoles) : undefined;
+      args.whitelistRoles !== undefined ? sanitizeSnowflakes(args.whitelistRoles, 100) : undefined;
 
     const patch: Record<string, unknown> = { updatedAt: Date.now() };
     if (args.enabled !== undefined) patch.enabled = args.enabled;
     if (threshold !== undefined) patch.threshold = threshold;
     if (windowSeconds !== undefined) patch.windowSeconds = windowSeconds;
     if (args.actions !== undefined) {
-      const { actions, strongest } = normalizeActions(args.actions);
+      const { actions, strongest } = normalizeAntinukeActions(args.actions);
       patch.actions = actions;
       patch.punish = strongest;
     } else if (args.punish !== undefined) {
@@ -98,11 +64,11 @@ export const updateModule = mutation({
     if (heat !== undefined) patch.heat = heat;
     // Module antinuke được bot đọc qua cache getBotConfig → đánh dấu cấu hình vừa
     // đổi để vòng tick xoá cache, nếu không bật/tắt module phải chờ tới 90 phút.
-    if (guild) await ctx.db.patch(guild._id, { settingsChangedAt: Date.now() });
+    await ctx.db.patch(guild._id, { settingsChangedAt: Date.now() });
     if (mod) {
       await ctx.db.patch(mod._id, patch);
     } else {
-      const { actions, strongest } = normalizeActions(args.actions);
+      const { actions, strongest } = normalizeAntinukeActions(args.actions);
       const punish = args.punish ?? strongest;
       await ctx.db.insert("antinukeModules", {
         guildId: args.guildId,
@@ -130,12 +96,9 @@ export const updateModule = mutation({
 export const raidIntel = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return null;
+    const { guild } = managed;
     const samples = await ctx.db
       .query("raidSamples")
       .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", guildId))
@@ -180,12 +143,7 @@ export const externalAppRaids = query({
     guildId: v.string(),
   },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    if (!(await getManagedGuild(ctx, token, guildId))) return null;
     const rows = await ctx.db
       .query("raidSamples")
       .withIndex("by_guildId_createdAt", (q) => q.eq("guildId", guildId))

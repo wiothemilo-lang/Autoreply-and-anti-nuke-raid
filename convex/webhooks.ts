@@ -1,17 +1,11 @@
 import { action, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import { getUserByToken, canManageGuild } from "./auth";
+import { requireManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
 
 async function requireGuild(ctx: QueryCtx | MutationCtx, token: string, guildId: string) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
-  return guild;
+  return (await requireManagedGuild(ctx, token, guildId)).guild;
 }
 
 /* ======================== Web đọc ======================== */

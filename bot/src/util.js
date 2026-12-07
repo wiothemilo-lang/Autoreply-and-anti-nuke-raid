@@ -15,6 +15,46 @@ function isAdmin(member) {
 }
 
 /**
+ * Phân tích chuỗi thời lượng ("10m", "2h", "1d", "30") → phút (mặc định = phút).
+ * Trả `{ ok: true, minutes }` hoặc `{ ok: false, reason: "format" | "positive" | "max" }`.
+ */
+function parseDurationMinutes(raw, maxMinutes) {
+  const m = /^(\d+)\s*([smhd]?)$/i.exec(String(raw ?? "").trim());
+  if (!m) return { ok: false, reason: "format" };
+  const n = parseInt(m[1], 10);
+  if (!Number.isFinite(n) || n <= 0) return { ok: false, reason: "positive" };
+  const unit = (m[2] || "m").toLowerCase();
+  const minutes =
+    unit === "s" ? Math.ceil(n / 60) : unit === "h" ? n * 60 : unit === "d" ? n * 1440 : n;
+  if (minutes > maxMinutes) return { ok: false, reason: "max" };
+  return { ok: true, minutes: Math.max(1, minutes) };
+}
+
+/** Format thời gian ngắn kiểu "09:30 12/9/26" dùng chung cho caseLog & researchCommands. */
+function formatShortTimestamp(ts = Date.now()) {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm} ${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`;
+}
+
+/** Cắt chuỗi tối đa `max` ký tự kèm dấu `…`. */
+function clip(text, max) {
+  const s = String(text ?? "");
+  return s.length <= max ? s : `${s.slice(0, Math.max(0, max - 1))}…`;
+}
+
+/** Chờ `ms` mili-giây (dùng chung cho backup/AI/Convex retry). */
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+/** Kiểm tra chuỗi có phải Discord snowflake hợp lệ hay không. */
+function isSnowflake(id) {
+  return /^\d{15,20}$/.test(String(id ?? ""));
+}
+
+/**
  * Diễn giải thời lượng phút cho người đọc ("90" → "1.5 giờ").
  * Một bản duy nhất cho modTools / channelLock / timeoutWatch.
  */
@@ -219,16 +259,44 @@ async function sendModLog(
   return await deliverViaWebhooks(guild, eventType, embed, meta, targetChannel);
 }
 
+/** Gửi 1 embed hệ thống tới tối đa `maxGuilds` server đã cấu hình log (selfDiagnose / research). */
+async function broadcastLogEmbed(
+  client,
+  store,
+  embed,
+  { maxGuilds = 3, eventType = "general", send = sendLog } = {},
+) {
+  let sent = 0;
+  for (const guild of client.guilds.cache.values()) {
+    if (sent >= maxGuilds) break;
+    try {
+      const config = await store?.getConfig?.(guild.id);
+      if (!config) continue;
+      await send(guild, config, embed, eventType);
+      sent++;
+    } catch {
+      // guild chưa set log — bỏ qua
+    }
+  }
+  return sent;
+}
+
 module.exports = {
   hasPermission,
   canManageGuild,
   isAdmin,
   canManageWithConfig,
+  parseDurationMinutes,
   formatDuration,
+  formatShortTimestamp,
+  clip,
+  sleep,
+  isSnowflake,
   fillPlaceholders,
   logEmbed,
   sendLog,
   sendModLog,
+  broadcastLogEmbed,
   inferEventType,
   Colors,
 };

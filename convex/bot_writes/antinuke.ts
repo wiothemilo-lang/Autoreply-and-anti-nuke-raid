@@ -9,20 +9,10 @@
 import { v } from "convex/values";
 import type { ObjectType } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
-import { ANTI_NUKE_MODULES, isAntiNukeModule } from "../modules";
+import { ANTI_NUKE_MODULES, isAntiNukeModule, normalizeAntinukeActions } from "../modules";
 import { requireBotKeyStrict } from "../botAuth";
 import { recordDailyGuildActivity } from "../guildStats";
 import { TRIM_BATCH, dropBeyondCap, shouldTrim } from "./shared";
-
-const ALLOWED_ACTIONS = [
-  "warn",
-  "kick",
-  "ban",
-  "timeout",
-  "deleteMessages",
-  "purgeMessages",
-] as const;
-const ACTION_STRENGTH: Record<string, number> = { warn: 1, timeout: 2, kick: 3, ban: 4 };
 
 /**
  * Chuẩn hoá nhiệt độ trước khi ghi vào bảng `heatStates`.
@@ -38,21 +28,6 @@ const ACTION_STRENGTH: Record<string, number> = { warn: 1, timeout: 2, kick: 3, 
 function clampHeat(raw: number): number {
   if (!Number.isFinite(raw)) return 0;
   return Math.min(100, Math.max(0, Math.round(raw)));
-}
-
-/** Lọc + chuẩn hóa danh sách hành động, trả về hình phạt mạnh nhất. */
-function normalizeActions(raw: string[] | undefined): {
-  actions: string[];
-  strongest: "warn" | "kick" | "ban" | "timeout";
-} {
-  const actions = [
-    ...new Set((raw ?? []).filter((a) => (ALLOWED_ACTIONS as readonly string[]).includes(a))),
-  ].slice(0, 6);
-  const member = actions
-    .filter((a) => ACTION_STRENGTH[a] != null)
-    .sort((a, b) => ACTION_STRENGTH[b] - ACTION_STRENGTH[a]);
-  const strongest = (member[0] ?? "warn") as "warn" | "kick" | "ban" | "timeout";
-  return { actions, strongest };
 }
 
 export const botModuleUpdateArgs = {
@@ -100,7 +75,7 @@ export async function botModuleUpdateHandler(ctx: MutationCtx, args: BotModuleUp
   if (threshold !== undefined) patch.threshold = threshold;
   if (windowSeconds !== undefined) patch.windowSeconds = windowSeconds;
   if (args.actions !== undefined) {
-    const { actions, strongest } = normalizeActions(args.actions);
+    const { actions, strongest } = normalizeAntinukeActions(args.actions);
     patch.actions = actions;
     patch.punish = strongest;
   } else if (args.punish !== undefined) {
@@ -113,7 +88,7 @@ export async function botModuleUpdateHandler(ctx: MutationCtx, args: BotModuleUp
   if (mod) {
     await ctx.db.patch(mod._id, patch);
   } else {
-    const { actions, strongest } = normalizeActions(args.actions);
+    const { actions, strongest } = normalizeAntinukeActions(args.actions);
     const punish = args.punish ?? strongest ?? "kick";
     await ctx.db.insert("antinukeModules", {
       guildId: args.guildId,

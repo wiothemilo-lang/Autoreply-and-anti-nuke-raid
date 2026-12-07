@@ -19,6 +19,8 @@
  * module mà dashboard và lệnh prefix vẫn bật/tắt được. Thứ tự bám theo
  * convex/modules.ts để đọc/diff dễ.
  */
+const { EmbedBuilder, Colors } = require("discord.js");
+
 const MODULES = [
   "massBan",
   "massKick",
@@ -109,4 +111,49 @@ async function autocomplete(store, interaction) {
   return interaction.respond(filtered);
 }
 
-module.exports = { needPerm, MODULES, autocomplete };
+/** Dựng embed `/health` / `!health` dùng chung (WebSocket + AI providers + verdict 1h + misfire 7d). */
+function buildHealthEmbed(ws, stats, { compactCooldown = false } = {}) {
+  const embed = new EmbedBuilder()
+    .setColor(Colors.Aqua)
+    .setTitle("🩺 Sức khỏe Protogon")
+    .setDescription(`WebSocket: **${ws}ms**`);
+  if (!stats) {
+    embed.addFields({ name: "AI", value: "không có dữ liệu (bản bot cũ)", inline: false });
+  } else if (!stats.available) {
+    embed.addFields({
+      name: "AI",
+      value:
+        "⚠️ Chưa cấu hình key nào — bot chạy theo điểm nghi vấn deterministic (an toàn, không AI)",
+      inline: false,
+    });
+  } else {
+    const cooldownText = compactCooldown ? " ⚠️ cooldown" : " ⚠️ đang cooldown (fail liên tiếp)";
+    const providerLines = stats.providers.map(
+      (p) => `• ${p.label} (${p.model})${p.inCooldown ? cooldownText : " ✅"}`,
+    );
+    embed.addFields(
+      { name: "Providers", value: providerLines.join("\n").slice(0, 1024), inline: false },
+      {
+        name: "Hoạt động",
+        value: `Cache verdict: **${stats.verdictCacheSize}** mục · Gọi/phút: **${stats.callsLastMinute}** · Đang chạy: **${stats.inFlight}**`,
+        inline: false,
+      },
+    );
+    if (stats.verdictsLastHour) {
+      const v = stats.verdictsLastHour;
+      embed.addFields({
+        name: "Verdict 1 giờ qua",
+        value: `Raid: **${v.raid ?? 0}** · Cá nhân: **${v.individual ?? 0}** · Benign: **${v.benign ?? 0}** · Lỗi/offline: **${v.offline ?? 0}** · Từ cache: **${v.cache ?? 0}**`,
+        inline: false,
+      });
+    }
+    if (stats.misfire) {
+      const m = stats.misfire;
+      const misfireLine = `Phạt nhầm 7 ngày (mod gỡ): **${m.misfires7d}**${m.misfires7d >= 5 ? " ⚠️ AI đang tự siết độ tin cậy" : ""}`;
+      embed.addFields({ name: "Phạt nhầm đã xác nhận", value: misfireLine, inline: false });
+    }
+  }
+  return embed;
+}
+
+module.exports = { needPerm, MODULES, autocomplete, buildHealthEmbed };

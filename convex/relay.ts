@@ -1,7 +1,8 @@
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { requireBotKeyStrict } from "./botAuth";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getManagedGuild, requireManagedGuild } from "./auth";
+import { getBotStatus } from "./hidden";
 
 /**
  * Threat Relay — chia sẻ chữ ký raid GIỮA CÁC SERVER dùng chung bot (Đợt 6).
@@ -46,7 +47,7 @@ const MAX_CLEANUP_BATCH = 500;
 let saltCache: string | null = null;
 async function sourceSalt(ctx: MutationCtx): Promise<string> {
   if (saltCache) return saltCache;
-  const status = await ctx.db.query("botStatus").first();
+  const status = await getBotStatus(ctx);
   saltCache = String(status?._id ?? "no-status");
   return saltCache;
 }
@@ -179,13 +180,7 @@ export const setRelaySettings = mutation({
     relayReceive: v.optional(v.boolean()),
   },
   handler: async (ctx, { token, guildId, relayShare, relayReceive }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild))
-      throw new Error("Không có quyền quản lý server này");
+    const { guild } = await requireManagedGuild(ctx, token, guildId);
     const patch: Record<string, unknown> = { updatedAt: Date.now() };
     if (relayShare !== undefined) patch.relayShare = relayShare;
     if (relayReceive !== undefined) patch.relayReceive = relayReceive;
@@ -198,12 +193,9 @@ export const setRelaySettings = mutation({
 export const relayStatus = query({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!guild || !canManageGuild(user, guild)) return null;
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return null;
+    const { guild } = managed;
     const now = Date.now();
     // Lọc TTL bằng index by_createdAt (createdAt > now - TTL) thay vì full scan:
     // mọi đường đọc relay đều cần "signature còn hạn" và bảng tăng theo số server.

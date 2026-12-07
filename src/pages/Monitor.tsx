@@ -11,7 +11,7 @@ import {
   fmtVietnam,
   type BackendPing,
 } from "../lib/useBotMonitor";
-import { cn } from "../lib/utils";
+import { cn, formatTime } from "../lib/utils";
 
 import LangSwitch from "../components/LangSwitch";
 
@@ -384,14 +384,7 @@ export default function Monitor() {
                         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />
                         <span>
                           {incidentLabel(inc)}{" "}
-                          <span className="text-muted-foreground">
-                            ·{" "}
-                            {new Date(inc.time).toLocaleTimeString(dateLocale(), {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                              second: "2-digit",
-                            })}
-                          </span>
+                          <span className="text-muted-foreground">· {formatTime(inc.time)}</span>
                         </span>
                       </li>
                     ))}

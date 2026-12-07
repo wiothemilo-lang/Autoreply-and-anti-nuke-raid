@@ -25,7 +25,6 @@ import type { GuildData } from "../../lib/types";
 import { getSessionToken } from "../../lib/discord";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 function GateRow({
   icon: Icon,
@@ -76,7 +75,7 @@ export default function JoinGatePanel({ data }: { data: GuildData }) {
 
   async function patch(p: Record<string, unknown>, msg?: string): Promise<boolean> {
     try {
-      await updateSettings({ token: TOKEN(), guildId: g.discordId, ...p });
+      await updateSettings({ token: getSessionToken(), guildId: g.discordId, ...p });
       if (msg) toast.success(msg);
       return true;
     } catch (e) {

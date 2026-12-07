@@ -701,25 +701,14 @@ async function buildWeeklyDigest(keywords, phrases) {
 /** Đăng digest vào kênh log chung của tối đa 3 server. */
 async function postDigestToLog(store, client, digest) {
   if (!client?.guilds?.cache) return;
-  const { logEmbed, sendLog, Colors } = require("./util");
+  const { logEmbed, broadcastLogEmbed, Colors } = require("./util");
   const embed = logEmbed({
     title: "🧠 Threat Digest tuần — xu hướng đe dọa",
     description: String(digest).slice(0, 700),
     color: Colors.Blurple,
     footer: "Protogon · Threat Intel",
   });
-  let sent = 0;
-  for (const guild of client.guilds.cache.values()) {
-    if (sent >= 3) break;
-    try {
-      const config = await store.getConfig(guild.id);
-      if (!config) continue;
-      await sendLog(guild, config, embed, "general");
-      sent++;
-    } catch {
-      // guild chưa set log — bỏ qua
-    }
-  }
+  await broadcastLogEmbed(client, store, embed, { maxGuilds: 3, eventType: "general" });
 }
 
 /** Trích từ khóa heuristic từ 1 đoạn text (dùng bởi threatEngine backfill). */

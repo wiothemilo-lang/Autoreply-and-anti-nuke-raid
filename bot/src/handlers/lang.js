@@ -507,6 +507,4 @@ module.exports = {
   goodbyeDefault,
   cardLabels,
   ticketText,
-  TICKET_TEXT,
-  langName,
 };

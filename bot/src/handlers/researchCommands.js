@@ -8,15 +8,17 @@
  */
 
 const { Colors } = require("discord.js");
-const { logEmbed, canManageWithConfig, canManageGuild, isAdmin } = require("../util");
+const {
+  logEmbed,
+  canManageWithConfig,
+  canManageGuild,
+  isAdmin,
+  formatShortTimestamp,
+} = require("../util");
 
 /** Định dạng thời gian ngắn "09:30 12/9/26". */
 function fmtTime(ts) {
-  if (!ts) return "—";
-  const d = new Date(ts);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm} ${d.getDate()}/${d.getMonth() + 1}/${String(d.getFullYear()).slice(2)}`;
+  return ts ? formatShortTimestamp(ts) : "—";
 }
 
 /** Nhận dạng người dùng từ slash interaction hoặc prefix message. */

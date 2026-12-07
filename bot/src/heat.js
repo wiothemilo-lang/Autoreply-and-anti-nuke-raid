@@ -12,15 +12,13 @@
  * Warn tích lũy (moderation): khi hình phạt là "warn", mỗi lần vi phạm đếm 1
  * strike; đủ warnStrikeLimit lần trong cửa sổ → tự tăng cấp thành warnStrikePunish.
  */
-const { UserFlags } = require("discord.js");
+const { EmbedBuilder, Colors, UserFlags } = require("discord.js");
 const timeoutWatch = require("./timeoutWatch");
 // MISFIRE FEEDBACK (vòng 11): phạt tự động thành công → ghi chú chờ mod xét —
 // mod gỡ phạt sau đó = phạt nhầm đã xác nhận → AI tự soi khi phân tích lần sau.
 const misfire = require("./misfire");
-const { EmbedBuilder, Colors } = require("discord.js");
 const actionBudget = require("./actionBudget");
-
-const TIER_STRENGTH = { warn: 1, timeout: 2, kick: 3, ban: 4 };
+const { ACTION_STRENGTH: TIER_STRENGTH } = require("./moduleActions");
 const HEAT_MAX = 100;
 const MIN_MS = 60_000;
 const MAX_WARN_STRIKE_WINDOW_MIN = 1440;

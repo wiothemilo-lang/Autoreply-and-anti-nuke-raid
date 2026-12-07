@@ -16,7 +16,7 @@
 import { formatVars } from "./i18n";
 
 /** Nhãn tiếng Việt cho mã yếu tố rủi ro. Mã KHÔNG có ở đây → hiện nguyên mã. */
-export const RISK_FACTOR_LABEL: Record<string, string> = {
+const RISK_FACTOR_LABEL: Record<string, string> = {
   account_age_1day: "Tài khoản mới tạo dưới 1 ngày",
   account_age_3days: "Tài khoản mới tạo dưới 3 ngày",
   account_30d: "Tài khoản đã trên 30 ngày",
@@ -97,7 +97,7 @@ export function explainRiskFactor(raw: string): {
 export const formatLabel = formatVars;
 
 /** Hình phạt → nhãn tiếng Việt (khớp `PUNISH_LABEL` ở panel chính). */
-export const ACTION_LABEL: Record<string, string> = {
+const ACTION_LABEL: Record<string, string> = {
   ban: "Ban",
   kick: "Kick",
   timeout: "Tạm khóa (timeout)",

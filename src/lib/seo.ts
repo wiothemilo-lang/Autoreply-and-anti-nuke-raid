@@ -1,7 +1,7 @@
 import type { Lang } from "./i18n";
 import { canonicalPathFor, routeForPath, type RouteEntry, type RouteSeoKind } from "./routes";
 
-export const SITE_URL = "https://protogon.freebuff.app";
+const SITE_URL = "https://protogon.freebuff.app";
 
 /** Static index dùng domain mặc định; sau hydration dùng origin của domain đang phục vụ. */
 export function activeSiteUrl(): string {

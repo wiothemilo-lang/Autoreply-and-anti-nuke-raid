@@ -64,7 +64,9 @@ const timeoutWatchMock = {
 
 // Mock util cho caseLog THẬT: sendModLog ghi lại để assert embed + meta webhook.
 const modLogCalls = [];
+const realUtil = require("../bot/src/util");
 const utilMock = {
+  ...realUtil,
   async sendModLog(guild, guildConfig, embed, channelId, eventType, meta) {
     modLogCalls.push({ guild, guildConfig, embed, channelId, eventType, meta });
   },

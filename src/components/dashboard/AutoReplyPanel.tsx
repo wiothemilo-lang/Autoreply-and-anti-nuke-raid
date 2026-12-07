@@ -36,10 +36,9 @@ import { MultiSelect } from "../ui/multi-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { CHANNEL_TYPE_LABEL } from "../../lib/constants";
 import type { AutoReply, GuildData } from "../../lib/types";
-import { getSessionToken } from "../../lib/discord";
+import { filterTextChannels, getSessionToken } from "../../lib/discord";
 
 import { translate } from "../../lib/i18n";
-const TOKEN = () => getSessionToken();
 
 interface FormState {
   name: string;
@@ -85,7 +84,7 @@ export default function AutoReplyPanel({ data }: { data: GuildData }) {
   );
   const winner = simMatches[0];
 
-  const textChannels = data.channels.filter((c) => c.type === 0 || c.type === 5);
+  const textChannels = filterTextChannels(data.channels);
   const channelOptions = textChannels.map((c) => ({
     value: c.channelId,
     label: `#${c.name}`,
@@ -125,7 +124,7 @@ export default function AutoReplyPanel({ data }: { data: GuildData }) {
         .filter(Boolean);
       if (editing) {
         await updateRule({
-          token: TOKEN(),
+          token: getSessionToken(),
           id: editing._id,
           name: form.name.trim(),
           triggerType: form.triggerType,
@@ -137,7 +136,7 @@ export default function AutoReplyPanel({ data }: { data: GuildData }) {
         toast.success(translate('Đã cập nhật rule "{p0}"', { p0: form.name }));
       } else {
         await addRule({
-          token: TOKEN(),
+          token: getSessionToken(),
           guildId: data.guild.discordId,
           name: form.name.trim(),
           triggerType: form.triggerType,
@@ -158,7 +157,7 @@ export default function AutoReplyPanel({ data }: { data: GuildData }) {
 
   async function toggleRule(rule: AutoReply, enabled: boolean): Promise<boolean> {
     try {
-      await updateRule({ token: TOKEN(), id: rule._id, enabled });
+      await updateRule({ token: getSessionToken(), id: rule._id, enabled });
       // Ghép chuỗi kiểu "Rule X {đã bật}" không dịch được sang EN/DE — mỗi
       // trạng thái là một câu trọn vẹn để bản dịch giữ đúng ngữ pháp.
       toast.success(
@@ -174,7 +173,7 @@ export default function AutoReplyPanel({ data }: { data: GuildData }) {
   async function handleDelete(rule: AutoReply) {
     if (!confirm(translate('Xóa rule "{p0}"?', { p0: rule.name }))) return;
     try {
-      await removeRule({ token: TOKEN(), id: rule._id });
+      await removeRule({ token: getSessionToken(), id: rule._id });
       toast.success(translate('Đã xóa "{p0}"', { p0: rule.name }));
     } catch (e) {
       toastConvexError(e, translate("Xóa thất bại"));

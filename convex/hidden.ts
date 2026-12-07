@@ -7,18 +7,20 @@ import {
 } from "./_generated/server";
 import { v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getUserByToken, requireManagedGuild } from "./auth";
 import { requireBotKeyStrict } from "./botAuth";
 import { hashHiddenPassword, hashHiddenPasswordGlobal } from "./sha256";
 
 async function requireGuild(ctx: QueryCtx | MutationCtx, token: string, guildId: string) {
-  const user = await getUserByToken(ctx, token);
-  const guild = await ctx.db
-    .query("guilds")
-    .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-    .first();
-  if (!guild || !canManageGuild(user, guild)) throw new Error("Không có quyền quản lý server này");
-  return guild;
+  return (await requireManagedGuild(ctx, token, guildId)).guild;
+}
+
+/** Làm sạch text: bỏ ký tự điều khiển, trim, cắt tối đa `max` ký tự. */
+export function cleanControlChars(s: string | undefined, max = 200): string {
+  return String(s ?? "")
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .trim()
+    .slice(0, max);
 }
 
 /** Bot status row duy nhất (chứa ownerDiscordId + avatar tùy chỉnh). */
@@ -113,7 +115,7 @@ export async function requireBotOwner(
 ) {
   if (!user) throw new Error("Vui lòng đăng nhập");
   const status = await getBotStatus(ctx);
-  if (!canonicalBotOwnerId(status)) {
+  if (!status || !canonicalBotOwnerId(status)) {
     throw new Error("Chủ sở hữu bot chưa được khởi tạo hoặc không hợp lệ");
   }
   if (!isBotOwnerUser(user, status)) {
@@ -132,7 +134,7 @@ export async function requireBotAdmin(
 ) {
   if (!user) throw new Error("Vui lòng đăng nhập");
   const status = await getBotStatus(ctx);
-  if (!canonicalBotOwnerId(status)) {
+  if (!status || !canonicalBotOwnerId(status)) {
     throw new Error("Chủ sở hữu bot chưa được khởi tạo hoặc không hợp lệ");
   }
   if (!isBotAdminUser(user, status)) {
@@ -458,28 +460,13 @@ export const botSetOwner = mutation({
     botKey: v.optional(v.string()),
   },
   handler: async (ctx, { botKey, ownerId, ownerName, ownerAvatarUrl }) => {
-    await requireBotKeyStrict(ctx, botKey);
+    const status = await requireBotKeyStrict(ctx, botKey);
     if (!DISCORD_SNOWFLAKE_RE.test(ownerId)) return { ok: false };
-    const status = await getBotStatus(ctx);
     const patch: Record<string, unknown> = { ownerDiscordId: ownerId };
     if (ownerName !== undefined) patch.ownerName = ownerName ? ownerName.slice(0, 120) : undefined;
     if (ownerAvatarUrl !== undefined)
       patch.ownerAvatarUrl = ownerAvatarUrl ? ownerAvatarUrl.slice(0, 2000) : undefined;
-    if (status) {
-      await ctx.db.patch(status._id, patch);
-    } else {
-      const now = Date.now();
-      await ctx.db.insert("botStatus", {
-        kind: "status",
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        ...patch,
-      });
-    }
+    await ctx.db.patch(status._id, patch);
     return { ok: true };
   },
 });
@@ -493,10 +480,8 @@ export const setBotBranding = mutation({
     haimiyaAvatarUrl: v.optional(v.union(v.string(), v.null())),
   },
   handler: async (ctx, { token, guildId, botAvatarUrl, haimiyaAvatarUrl }) => {
-    const user = await getUserByToken(ctx, token);
-    await requireGuild(ctx, token, guildId);
-    await requireBotOwner(ctx, user);
-    const status = await getBotStatus(ctx);
+    const { user } = await requireManagedGuild(ctx, token, guildId);
+    const status = await requireBotOwner(ctx, user);
     // Chỉ nhận URL http(s) (hoặc Convex storage) — chặn javascript:/data:/vbscript:
     // bị render vào <img> công khai trên landing + dashboard.
     const clean = (u: string | null | undefined) => {
@@ -509,21 +494,7 @@ export const setBotBranding = mutation({
     const patch: Record<string, unknown> = {};
     if (botAvatarUrl !== undefined) patch.botAvatarUrl = clean(botAvatarUrl);
     if (haimiyaAvatarUrl !== undefined) patch.haimiyaAvatarUrl = clean(haimiyaAvatarUrl);
-    if (status) {
-      await ctx.db.patch(status._id, patch);
-    } else {
-      const now = Date.now();
-      await ctx.db.insert("botStatus", {
-        kind: "status",
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        ...patch,
-      });
-    }
+    await ctx.db.patch(status._id, patch);
     return { ok: true };
   },
 });
@@ -532,8 +503,7 @@ export const setBotBranding = mutation({
 export const generateUploadUrl = mutation({
   args: { token: v.string(), guildId: v.string() },
   handler: async (ctx, { token, guildId }) => {
-    const user = await getUserByToken(ctx, token);
-    await requireGuild(ctx, token, guildId);
+    const { user } = await requireManagedGuild(ctx, token, guildId);
     await requireBotOwner(ctx, user);
     return await ctx.storage.generateUploadUrl();
   },
@@ -548,28 +518,12 @@ export const saveBrandingUpload = mutation({
     slot: v.union(v.literal("bot"), v.literal("haimiya")),
   },
   handler: async (ctx, { token, guildId, storageId, slot }) => {
-    const user = await getUserByToken(ctx, token);
-    await requireGuild(ctx, token, guildId);
-    await requireBotOwner(ctx, user);
+    const { user } = await requireManagedGuild(ctx, token, guildId);
+    const status = await requireBotOwner(ctx, user);
     const url = await ctx.storage.getUrl(storageId);
     if (!url) throw new Error("Không tìm thấy file đã upload");
-    const status = await getBotStatus(ctx);
     const field = slot === "bot" ? "botAvatarUrl" : "haimiyaAvatarUrl";
-    if (status) {
-      await ctx.db.patch(status._id, { [field]: url });
-    } else {
-      const now = Date.now();
-      await ctx.db.insert("botStatus", {
-        kind: "status",
-        online: false,
-        guildCount: 0,
-        memberCount: 0,
-        lastHeartbeat: now,
-        startedAt: now,
-        version: "",
-        [field]: url,
-      });
-    }
+    await ctx.db.patch(status._id, { [field]: url });
     return { ok: true, url };
   },
 });
@@ -581,22 +535,7 @@ export const saveBrandingUpload = mutation({
  */
 async function patchHiddenPassword(ctx: MutationCtx, hash: string | undefined) {
   const status = await getBotStatus(ctx);
-  if (!status) {
-    // Bot chưa heartbeat lần nào → chưa có dòng botStatus. Tạo tối thiểu để mật
-    // khẩu vừa đặt không bị mất (bot sync sau sẽ bổ sung các field còn lại).
-    const now = Date.now();
-    await ctx.db.insert("botStatus", {
-      kind: "status",
-      online: false,
-      guildCount: 0,
-      memberCount: 0,
-      lastHeartbeat: now,
-      startedAt: now,
-      version: "",
-      hiddenPasswordHash: hash,
-    });
-    return;
-  }
+  if (!status) throw new Error("Chưa khởi tạo botStatus");
   await ctx.db.patch(status._id, {
     hiddenPasswordHash: hash,
     hiddenVerifyFails: undefined,

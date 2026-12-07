@@ -513,6 +513,7 @@ function fakeEmbed(color = 0xff0000) {
     Module._load = function (request, parent, ...rest) {
       if (request === "./util" && parent && /caseLog\.js$/.test(parent.filename || "")) {
         return {
+          ...origLoad.call(this, request, parent, ...rest),
           sendModLog: async (_g, _c, _e, _ch, _t, meta) => {
             sent.push(meta);
             return true;

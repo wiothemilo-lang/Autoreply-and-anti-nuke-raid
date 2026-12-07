@@ -1,6 +1,6 @@
 const { Colors } = require("discord.js");
 const { logEmbed, sendLog } = require("../util");
-const { isLocked } = require("../lockdown");
+const { isLocked, lockGuild } = require("../lockdown");
 const { analyzeNewMember, trackJoinForBurst, enforceAltGate } = require("../altDetection");
 
 const DAY_MS = 86_400_000;
@@ -243,14 +243,11 @@ module.exports = async function joinGate(client, member, store) {
       // overwrite (đúng nguyên tắc an toàn) ⇒ kênh bị mute vĩnh viễn dù đã
       // hết lockdownMinutes.
       try {
-        const { lockGuild } = require("../lockdown");
         const applied = await lockGuild(store.client, member.guild, config, store);
         if (applied) {
           // Notify log channel — embed chi tiết burst (lockGuild đã gửi embed
           // khoá chung kèm số kênh).
           if (config) {
-            const { logEmbed, sendLog } = require("../util");
-            const { Colors } = require("discord.js");
             const burstEmbed = logEmbed({
               title: "🚨 AUTO-LOCKDOWN: Burst Alt Detection",
               description: `Phát hiện **${burst.count} tài khoản** join trong 10 phút với điểm rủi ro trung bình **${burst.avgRisk}/100**.`,

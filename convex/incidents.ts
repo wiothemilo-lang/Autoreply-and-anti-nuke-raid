@@ -18,7 +18,8 @@
 
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
-import { getUserByToken, canManageGuild } from "./auth";
+import { getManagedGuild } from "./auth";
+import { clampInt } from "./limits";
 
 /** Cửa sổ gom cụm (ms). 15 phút: đủ gom một đợt raid, đủ tách hai lần vi phạm. */
 export const INCIDENT_WINDOW_MS = 15 * 60_000;
@@ -131,12 +132,7 @@ export const listForGuild = query({
     since: v.optional(v.number()),
   },
   handler: async (ctx, { token, guildId, limit, since }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!canManageGuild(user, guild)) return null;
+    if (!(await getManagedGuild(ctx, token, guildId))) return null;
 
     // Sự cố là khái niệm "gần đây" — mặc định 14 ngày. Lấy cả hai bảng, đổi
     // về cùng hình dạng rồi gom; không cần bảng riêng cho "incident".
@@ -182,8 +178,7 @@ export const listForGuild = query({
     const incidents = groupIntoIncidents(events);
     // Mới nhất trước — người dùng muốn xem chuyện vừa xảy ra trước.
     incidents.reverse();
-    const rawLimit = limit ?? 50;
-    const take = Number.isFinite(rawLimit) ? Math.max(1, Math.min(Math.floor(rawLimit), 200)) : 50;
+    const take = clampInt(limit, 1, 200, 50);
     const top = incidents.slice(0, take);
 
     // Gắn cờ "đã xử lý" — chỉ tra đúng các khoá SẮP TRẢ VỀ (≤200), không
@@ -211,13 +206,9 @@ export const setResolved = mutation({
     resolved: v.boolean(),
   },
   handler: async (ctx, { token, guildId, incidentKey, resolved }) => {
-    const user = await getUserByToken(ctx, token);
-    const guild = await ctx.db
-      .query("guilds")
-      .withIndex("by_discordId", (q) => q.eq("discordId", guildId))
-      .first();
-    if (!canManageGuild(user, guild)) return { ok: false };
-    if (!user) return { ok: false };
+    const managed = await getManagedGuild(ctx, token, guildId);
+    if (!managed) return { ok: false };
+    const { user } = managed;
 
     const existing = await ctx.db
       .query("incidentMarks")

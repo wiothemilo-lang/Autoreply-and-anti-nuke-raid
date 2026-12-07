@@ -71,8 +71,12 @@ export function isGuildHeartbeatFresh(ts: number | null | undefined, now = Date.
  * Dùng Blob + `URL.createObjectURL` rồi `revokeObjectURL` ngay sau khi bấm: giữ
  * URL sống trong RAM tới hết phiên là rò bộ nhớ với file vài trăm KB.
  */
-export function downloadTextFile(filename: string, text: string): void {
-  const blob = new Blob([`\uFEFF${text}`], { type: "text/csv;charset=utf-8" });
+export function downloadTextFile(
+  filename: string,
+  text: string,
+  { mime = "text/csv;charset=utf-8", bom = true }: { mime?: string; bom?: boolean } = {},
+): void {
+  const blob = new Blob([bom ? `\uFEFF${text}` : text], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -106,5 +110,24 @@ export function formatDateTime(ts: number): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+  });
+}
+
+/** Ngày/tháng + giờ:phút gọn (không năm) — dùng cho danh sách sự kiện/backup. */
+export function formatShortDateTime(ts: number): string {
+  return new Date(ts).toLocaleString(dateLocale(), {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** Giờ:phút:giây theo locale — dùng cho log thời gian thực / monitor. */
+export function formatTime(ts: number): string {
+  return new Date(ts).toLocaleTimeString(dateLocale(), {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
   });
 }

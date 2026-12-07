@@ -12,7 +12,11 @@ import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { allowVerifyRequest, allowVerifySelfTest } from "./httpRateGuard";
 import { GREETING_IMAGE_SLOTS, MAX_DASHBOARD_UPLOAD_BYTES } from "./guilds/greetingImages";
-import { dashboardUploadOrigins, greetingImageContentType } from "./guilds/uploadOwnership";
+import {
+  DEFAULT_DASHBOARD_ORIGINS,
+  dashboardUploadOrigins,
+  greetingImageContentType,
+} from "./guilds/uploadOwnership";
 import { isPublicIp, normalizeIpToken, resolveClientIp, splitXff } from "./clientIp";
 import {
   isIpCollectionEnabled,
@@ -35,14 +39,7 @@ const http = httpRouter();
  * `httpAction` chạy ở default runtime nên KHÔNG đọc được `process.env`; danh
  * sách này là hằng số có chủ đích (đổi domain phải sửa file + deploy).
  */
-const VERIFY_ORIGINS = new Set([
-  "https://protogon.freebuff.app",
-  "https://www.protogon.freebuff.app",
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "http://localhost:8080",
-  "http://127.0.0.1:8080",
-]);
+const VERIFY_ORIGINS = new Set<string>(DEFAULT_DASHBOARD_ORIGINS);
 
 function verifyCors(origin: string | null): Record<string, string> {
   const allow = origin && VERIFY_ORIGINS.has(origin) ? origin : "";
